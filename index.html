@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Lily Pad sandbox</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE warm, plain, large print: the Dad Test reader first.
+   IDEA a family album's index card: who you are, what this archive holds, what you may see.
+   PICTURE the persona switcher, then My Lily Pad.  COLOUR pond green, paper, one gold accent.
+   TYPE Fraunces titles, Atkinson Hyperlegible body (built for low vision).  LAYOUT one column, cards in a grid. */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf6,#14201b);--card:light-dark(#ffffff,#1c2b25);--ink:light-dark(#1d2a24,#eef2ee);--soft:light-dark(#53625a,#b6c4bc);--pond:light-dark(#1f6b4f,#7fd1ab);--gold:#e0a526;--line:light-dark(#dfe3dc,#2e423a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,46px)}h2{font-size:26px}
+.wrap{max-width:1000px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px)}
+button,input{font:inherit;font-size:18px}
+button{min-height:48px;padding:0 20px;border-radius:12px;border:2px solid var(--pond);background:var(--pond);color:light-dark(#fff,#0f1a15);cursor:pointer;font-weight:700}
+button.quiet{background:transparent;color:var(--pond)}
+button:focus-visible,input:focus-visible,.persona:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+.note{font-size:15px;color:var(--soft)}
+.banner{background:var(--gold);color:#1d1606;font-weight:700;text-align:center;padding:8px 16px;font-size:15px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="banner">Sandbox. Everyone here is a fictional demo family. Nothing you do reaches a real person.</div>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:16px;margin:20px 0}
+.persona{display:flex;gap:14px;align-items:flex-start;text-align:left;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:16px;padding:16px;min-height:auto;font-weight:400}
+.persona:hover{border-color:var(--pond)}
+.persona b{display:block;font-size:20px}
+.frog{flex:none;width:52px;height:52px}
+.err{color:light-dark(#a02020,#ff9b9b);font-weight:700;min-height:1.6em}
+</style>
+<main class="wrap" id="login">
+  <h1>Easy Login</h1>
+  <p>Pick who you want to be. You'll see the archive exactly as that person would, and nothing more.</p>
+  <label for="code"><b>Sandbox access code</b></label>
+  <input id="code" type="password" autocomplete="off" placeholder="The code you set in Supabase">
+  <p class="note">The code stays in this browser tab only.</p>
+  <div class="grid" id="personas"></div>
+  <p class="err" id="loginErr" role="alert"></p>
+  <button class="quiet" id="resetBtn">Put the sandbox back to how it started</button>
+  <p class="note" id="resetMsg" role="status"></p>
+</main>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:8px}
+.who{font-size:16px;color:var(--soft)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin:18px 0 28px}
+.stat{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px 16px}
+.stat b{display:block;font-family:Fraunces,Georgia,serif;font-size:clamp(28px,4vw,38px);color:var(--pond);line-height:1.1}
+.card{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:18px 20px;margin-bottom:20px}
+.can li{margin:4px 0}
+.list{list-style:none;padding:0;margin:0}
+.list li{padding:12px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.list li:first-child{border-top:0}
+.tag{font-size:14px;padding:2px 10px;border-radius:99px;background:light-dark(#e8f3ed,#24392f);color:var(--pond);white-space:nowrap;align-self:center}
+.gold{background:light-dark(#fbefd2,#3a3018);color:light-dark(#7a5508,#f2cf7a)}
+.private{margin-top:8px;padding:10px 14px;border-left:4px solid var(--gold);background:light-dark(#fff8e6,#2a2414);font-size:16px}
+.linkish{background:none;border:0;color:var(--pond);text-decoration:underline;padding:0;min-height:44px;font-weight:700}
+</style>
+<main class="wrap" id="pad" hidden>
+  <div class="top">
+    <div><h1 id="padTitle">My Lily Pad</h1><div class="who" id="who"></div></div>
+    <button class="quiet" id="switchBtn">Switch person</button>
+  </div>
+  <div class="stats" id="stats"></div>
+  <section class="card"><h2>What you can see</h2><ul class="can" id="can"></ul></section>
+  <section class="card"><h2>Family stories</h2><ul class="list" id="stories"></ul></section>
+  <section class="card"><h2>Journeys</h2><ul class="list" id="journeys"></ul></section>
+  <section class="card">
+    <h2>People</h2>
+    <label for="find" class="note">Find someone by name</label>
+    <input id="find" type="search" placeholder="For example: Gerlach">
+    <ul class="list" id="people" style="margin-top:12px"></ul>
+    <p class="note" id="peopleNote"></p>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+{
+const SB_URL = 'https://dnjxgiwamvvvcgoxjvxo.supabase.co';
+const SB_KEY = 'sb_publishable_cvi4nkjLd6iqIEqUc7hCXA_1iHIpa4t'; // publishable key: safe in a page; RLS decides access
+const SWITCH = SB_URL + '/functions/v1/sandbox-switch';
+const sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false } });
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const PERSONAS = [
+  { id:'sam', name:'Sam Mustermann', role:'Archive owner', blurb:'Runs the family archive. Signs in with 2-step, so sees everything, including living relatives.' },
+  { id:'theo', name:'Theo Mustermann', role:'Editor', blurb:'Helps keep the records right. Signs in with 2-step.' },
+  { id:'david', name:'David Mustermann', role:'Family member', blurb:'The Dad Test reader. Sees the family history, never the living relatives’ details.' },
+  { id:'rae', name:'Rae Fieldwork', role:'Researcher', blurb:'Hired to research the Tresample branch only, until June 2027.' },
+  { id:'pat', name:'Pat Visitor', role:'Signed in, not a member', blurb:'Has an account but no invitation. Should see nothing.' },
+  { id:'pond', name:'Pond Staff', role:'Four Frogs staff', blurb:'Platform staff. No standing access to family content.' },
+];
+const CAN = {
+  sam:['Everyone in the archive, living relatives included','Confidential names and dates (each look is logged)','The activity log and who has access'],
+  theo:['Everyone in the archive, living relatives included','Confidential names and dates (each look is logged)'],
+  david:['The family history: people who have died, events, stories, journeys','Not living relatives, who stay private'],
+  rae:['Only the people on the Tresample research list','Their events, stories and pictures, but only when everyone in them is on the list','Nobody else, and no confidential records'],
+  pat:['Nothing yet: an account alone opens no archive'],
+  pond:['Nothing: staff need an owner-approved, time-limited support grant'],
+};
+const frog = c => `<svg class="frog" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="30" r="20" fill="${c}"/><circle cx="17" cy="15" r="8" fill="${c}"/><circle cx="35" cy="15" r="8" fill="${c}"/><circle cx="17" cy="15" r="3.5" fill="#fff"/><circle cx="35" cy="15" r="3.5" fill="#fff"/><circle cx="17" cy="15" r="1.8" fill="#1d2a24"/><circle cx="35" cy="15" r="1.8" fill="#1d2a24"/><path d="M16 34q10 8 20 0" stroke="#1d2a24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>`;
+const COLORS = ['#2f8a63','#3f9e74','#e0a526','#6a8f3c','#8aa39a','#5b7d8c'];
+$('personas').innerHTML = PERSONAS.map((p,i) => `<button class="persona" data-id="${p.id}">${frog(COLORS[i])}<span><b>${esc(p.name)}</b><span class="tag">${esc(p.role)}</span><br><span class="note">${esc(p.blurb)}</span></span></button>`).join('');
+
+let current = null;
+async function callSwitch(payload) {
+  const code = $('code').value.trim();
+  if (!code) throw new Error('Type the sandbox access code first.');
+  const r = await fetch(SWITCH, { method:'POST', headers:{ 'Content-Type':'application/json', apikey: SB_KEY }, body: JSON.stringify({ code, ...payload }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Something went wrong.');
+  return j;
+}
+
+$('personas').addEventListener('click', async e => {
+  const b = e.target.closest('.persona'); if (!b) return;
+  $('loginErr').textContent = 'Signing in…';
+  try {
+    const s = await callSwitch({ persona: b.dataset.id });
+    const { error } = await sb.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token });
+    if (error) throw error;
+    current = PERSONAS.find(p => p.id === b.dataset.id);
+    $('loginErr').textContent = '';
+    await showPad(s.aal);
+  } catch (err) { $('loginErr').textContent = err.message; }
+});
+
+$('resetBtn').addEventListener('click', async () => {
+  $('resetMsg').textContent = 'Resetting…';
+  try { await callSwitch({ action:'reset' }); $('resetMsg').textContent = 'Done. The sandbox is back to how it started.'; }
+  catch (err) { $('resetMsg').textContent = err.message; }
+});
+
+$('switchBtn').addEventListener('click', async () => {
+  await sb.auth.signOut(); current = null;
+  $('pad').hidden = true; $('login').hidden = false; window.scrollTo(0,0);
+});
+
+let people = [];
+async function showPad(aal) {
+  $('login').hidden = true; $('pad').hidden = false; window.scrollTo(0,0);
+  $('who').textContent = `Signed in as ${current.name} · ${current.role}${aal === 'aal2' ? ' · 2-step sign-in done' : ''}`;
+  $('can').innerHTML = CAN[current.id].map(t => `<li>${esc(t)}</li>`).join('');
+  const [arch, ppl, ev, st, jr] = await Promise.all([
+    sb.from('archive').select('name'),
+    sb.from('person').select('id, legacy_id, public_label, living_status').order('legacy_id'),
+    sb.from('event').select('id', { count:'exact', head:true }),
+    sb.from('story').select('title, topic, surprise_pick').order('legacy_id'),
+    sb.from('journey').select('name').order('legacy_id'),
+  ]);
+  const a = arch.data?.[0];
+  $('padTitle').textContent = a ? `My Lily Pad: ${a.name}` : 'My Lily Pad';
+  people = ppl.data || [];
+  const living = people.filter(p => p.living_status !== 'deceased').length;
+  const stats = [['People you can see', people.length], ['Living relatives shown', living], ['Events', ev.count ?? 0], ['Stories', st.data?.length ?? 0], ['Journeys', jr.data?.length ?? 0]];
+  $('stats').innerHTML = stats.map(([l,n]) => `<div class="stat"><b>${Number(n).toLocaleString()}</b>${esc(l)}</div>`).join('');
+  $('stories').innerHTML = (st.data?.length ? st.data : []).map(s => `<li><span>${esc(s.title)}</span><span class="tag ${s.surprise_pick ? 'gold' : ''}">${esc(s.topic || 'Story')}</span></li>`).join('') || '<li class="note">No stories are open to you.</li>';
+  $('journeys').innerHTML = (jr.data || []).map(j => `<li>${esc(j.name)}</li>`).join('') || '<li class="note">No journeys are open to you.</li>';
+  if (!a) $('can').insertAdjacentHTML('beforeend', '<li><b>You are not a member of any archive.</b></li>');
+  renderPeople();
+}
+
+function renderPeople() {
+  const q = $('find').value.trim().toLowerCase();
+  const list = people.filter(p => !q || p.public_label.toLowerCase().includes(q));
+  const canPeek = current && (current.id === 'sam' || current.id === 'theo');
+  $('people').innerHTML = list.slice(0, 40).map(p => `<li data-id="${esc(p.id)}"><span><b>${esc(p.public_label)}</b> <span class="note">${esc(p.legacy_id)}</span>${canPeek ? ` <button class="linkish" data-peek="${esc(p.id)}">Show confidential record</button>` : ''}<span class="slot"></span></span><span class="tag ${p.living_status !== 'deceased' ? 'gold' : ''}">${p.living_status === 'deceased' ? 'Died' : 'Living'}</span></li>`).join('') || '<li class="note">Nobody here is open to you.</li>';
+  $('peopleNote').textContent = list.length > 40 ? `Showing 40 of ${list.length}. Type a name to narrow it down.` : '';
+}
+$('find').addEventListener('input', renderPeople);
+$('people').addEventListener('click', async e => {
+  const b = e.target.closest('[data-peek]'); if (!b) return;
+  const slot = b.parentElement.querySelector('.slot');
+  const { data, error } = await sb.rpc('read_person_private', { p_person: b.dataset.peek });
+  const r = data?.[0];
+  slot.innerHTML = `<div class="private">${error || !r ? 'Not available to you.' : `<b>${esc(r.full_name)}</b>${r.birth?.original ? ` · born ${esc(r.birth.original)}` : ''}<br>${esc(r.notes || '')}<br><span class="note">This look was written to the activity log.</span>`}</div>`;
+  b.remove();
+});
+}
+</script>
+</body>
+</html>
