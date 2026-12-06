@@ -45,6 +45,10 @@ button.quiet{background:transparent;color:var(--pond)}
 .list li:first-child{border-top:0}
 .tag{font-size:14px;padding:2px 10px;border-radius:99px;background:light-dark(#e7f2ec,#24392f);color:var(--pond);white-space:nowrap;align-self:center}
 .top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:12px}
+.pwrow{display:flex;gap:8px}.pwrow input{flex:1}
+input[type=password]{width:100%;min-height:52px;padding:0 14px;font:inherit;font-size:20px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+.linkish{background:none;border:0;padding:0;min-height:44px;color:var(--pond);font:600 18px Inter,sans-serif;text-decoration:underline;cursor:pointer;display:inline-flex;align-items:center}
+summary.linkish{list-style:none}summary.linkish::-webkit-details-marker{display:none}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -54,7 +58,7 @@ button.quiet{background:transparent;color:var(--pond)}
 
 <main class="wrap" id="signin">
   <h1>Sign in</h1>
-  <p>No password. We'll email you a 6-digit code.</p>
+  <p>We'll email you a 6-digit code. You can add a password later if you like.</p>
   <section class="card" id="stepEmail">
     <form id="emailForm" novalidate>
       <label for="email">Your email</label>
@@ -63,6 +67,15 @@ button.quiet{background:transparent;color:var(--pond)}
       <p class="note">Leave this unticked on a shared or public computer.</p>
       <button class="full" type="submit">Email me a code</button>
     </form>
+    <details id="pwBox" style="margin-top:16px">
+      <summary class="linkish">Use my password instead</summary>
+      <form id="pwForm" novalidate>
+        <label for="pw">Password</label>
+        <div class="pwrow"><input id="pw" type="password" autocomplete="current-password"><button type="button" class="quiet show" data-for="pw" aria-pressed="false">Show</button></div>
+        <button class="full" type="submit" style="margin-top:12px">Sign in with password</button>
+        <p style="margin:12px 0 0"><button type="button" class="linkish" id="forgot">Forgot your password?</button></p>
+      </form>
+    </details>
     <p class="note" style="margin-top:14px">By signing in you agree to the <a href="notice.html">tester notice</a>.</p>
   </section>
   <section class="card" id="stepCode" hidden>
@@ -74,6 +87,22 @@ button.quiet{background:transparent;color:var(--pond)}
     </form>
     <div class="row" style="margin-top:14px"><button class="quiet" id="resend">Send a new code</button><button class="quiet" id="back">Use a different email</button></div>
   </section>
+  <section class="card" id="stepNewPw" hidden>
+    <form id="newPwForm" novalidate>
+      <h2>Choose a new password</h2>
+      <label for="newPw1">New password (at least 10 characters)</label>
+      <div class="pwrow"><input id="newPw1" type="password" autocomplete="new-password" minlength="10"><button type="button" class="quiet show" data-for="newPw1" aria-pressed="false">Show</button></div>
+      <button class="full" type="submit" style="margin-top:12px">Save my new password</button>
+    </form>
+  </section>
+  <section class="card" id="stepFamilyCode">
+    <form id="famForm" novalidate>
+      <label for="famCode" style="margin-top:0">Have a family or invitation code?</label>
+      <input id="famCode" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EF23">
+      <button class="full quiet" type="submit" style="margin-top:12px">Use this code</button>
+    </form>
+    <p class="note" style="margin-top:10px">A code helps you find your family's archive. You'll still sign in with your email.</p>
+  </section>
   <p class="msg" id="msg" role="status" hidden></p>
 </main>
 
@@ -82,6 +111,7 @@ button.quiet{background:transparent;color:var(--pond)}
     <div><h1 id="title">My account</h1><div class="note" id="who"></div></div>
     <button class="quiet" id="signout">Sign out</button>
   </div>
+  <p class="msg" id="acctMsg" role="status" hidden></p>
   <section class="card"><div class="stats" id="stats"></div></section>
   <section class="card"><h2>Family stories</h2><ul class="list" id="stories"></ul></section>
   <section class="card">
@@ -90,6 +120,15 @@ button.quiet{background:transparent;color:var(--pond)}
     <input id="find" type="search" placeholder="For example: Gerlach">
     <ul class="list" id="people" style="margin-top:10px"></ul>
     <p class="note" id="peopleNote"></p>
+  </section>
+  <section class="card" id="addPw">
+    <h2>Add a password (optional)</h2>
+    <p class="note">Email codes keep working. A password is handy with a password manager.</p>
+    <form id="addPwForm" novalidate>
+      <label for="addPw1">Password (at least 10 characters)</label>
+      <div class="pwrow"><input id="addPw1" type="password" autocomplete="new-password" minlength="10"><button type="button" class="quiet show" data-for="addPw1" aria-pressed="false">Show</button></div>
+      <button type="submit" style="margin-top:12px">Save password</button>
+    </form>
   </section>
   <section class="card"><h2>My privacy</h2><p>What we keep about you, and how to delete your test account: <a href="notice.html">read the tester notice</a>.</p></section>
 </main>
@@ -123,6 +162,23 @@ function makeClient(stay) {
 function say(text, kind) { const m = $('msg'); m.textContent = text; m.className = 'msg ' + (kind || 'ok'); m.hidden = !text; }
 
 let email = '';
+const FN_START = SB_URL + '/functions/v1/invitation-start';
+const ss = safeStore(sessionStorage);
+const getPending = () => { try { return ss?.getItem('fff-pending-code') || ''; } catch { return ''; } };
+const setPending = v => { try { v ? ss?.setItem('fff-pending-code', v) : ss?.removeItem('fff-pending-code'); } catch {} };
+const normCode = v => v.toUpperCase().replace(/[^A-Z0-9]/g, '');
+document.querySelectorAll('button.show').forEach(b => b.addEventListener('click', () => {
+  const i = $(b.dataset.for); const on = i.type === 'password'; i.type = on ? 'text' : 'password';
+  b.textContent = on ? 'Hide' : 'Show'; b.setAttribute('aria-pressed', on);
+}));
+function readEmail() {
+  email = $('email').value.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { say('Please type your email address first.', 'bad'); $('email').focus(); return false; }
+  STAY = $('stay').checked;
+  try { localStorage.setItem('fff-stay', STAY ? '1' : '0'); } catch {}
+  sb = makeClient(STAY); watchRecovery();
+  return true;
+}
 async function sendCode() {
   // Same answer whether or not the email is invited, so the page never reveals who is on the list.
   const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
@@ -131,12 +187,13 @@ async function sendCode() {
 }
 $('emailForm').addEventListener('submit', async e => {
   e.preventDefault();
-  email = $('email').value.trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { say('Please check your email address.', 'bad'); return; }
-  STAY = $('stay').checked;
-  try { localStorage.setItem('fff-stay', STAY ? '1' : '0'); } catch {}
-  sb = makeClient(STAY);
+  if (!readEmail()) return;
   say('Sending…');
+  const pending = getPending();
+  if (pending) {
+    // An invitation code lets a new relative get a sign-in account. Same answer whatever the code is.
+    try { await fetch(FN_START, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY }, body: JSON.stringify({ code: pending, email }) }); } catch {}
+  }
   if (!(await sendCode())) return;
   say('');
   $('sentTo').textContent = `If ${email} is on the tester list, a code is on its way. It works for 10 minutes. Check your spam folder too.`;
@@ -151,11 +208,72 @@ $('codeForm').addEventListener('submit', async e => {
   if (error) { say('That code didn’t work. It may have expired: ask for a new one.', 'bad'); return; }
   say(''); await showAccount();
 });
+$('pwForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!readEmail()) return;
+  const password = $('pw').value;
+  if (!password) { say('Please type your password.', 'bad'); return; }
+  say('Checking…');
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  $('pw').value = '';
+  if (error) { say('That email and password didn’t match. You can use an email code instead.', 'bad'); return; }
+  say(''); await showAccount();
+});
+$('forgot').addEventListener('click', async () => {
+  if (!readEmail()) return;
+  await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  say(`If ${email} has an account, we've emailed a link to choose a new password. It works once.`);
+});
+$('newPwForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const password = $('newPw1').value;
+  if (password.length < 10) { say('Please use at least 10 characters.', 'bad'); return; }
+  const { error } = await sb.auth.updateUser({ password });
+  $('newPw1').value = '';
+  if (error) { say('That didn’t save. The link may have expired: ask for a new one.', 'bad'); return; }
+  $('stepNewPw').hidden = true; say(''); await showAccount();
+  acctSay('Your new password is saved.');
+});
+$('addPwForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const password = $('addPw1').value;
+  if (password.length < 10) { acctSay('Please use at least 10 characters.', 'bad'); return; }
+  const { error } = await sb.auth.updateUser({ password });
+  $('addPw1').value = '';
+  acctSay(error ? 'That didn’t save. Please try again, or use Talk to a person.' : 'Password saved. Email codes still work too.', error ? 'bad' : 'ok');
+});
+$('famForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const code = normCode($('famCode').value);
+  if (code.length !== 8) { say('Codes have 8 letters and numbers, like ABCD-EF23.', 'bad'); return; }
+  setPending(code); $('famCode').value = '';
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) { await showAccount(); return; }
+  say('Thanks. Now type your email above and we’ll send you a sign-in code.');
+  $('email').focus();
+});
+function acctSay(text, kind) { const m = $('acctMsg'); m.textContent = text; m.className = 'msg ' + (kind || 'ok'); m.hidden = !text; }
+function watchRecovery() {
+  sb.auth.onAuthStateChange(event => {
+    if (event === 'PASSWORD_RECOVERY') {
+      $('account').hidden = true; $('signin').hidden = false;
+      ['stepEmail', 'stepCode', 'stepFamilyCode'].forEach(id => $(id).hidden = true);
+      $('stepNewPw').hidden = false; $('newPw1').focus();
+    }
+  });
+}
+watchRecovery();
+async function useCode(code) {
+  const { data, error } = await sb.rpc('use_code', { p_code: code });
+  if (!error && data?.result === 'open') return true;
+  acctSay('That code didn’t open anything for this account. Check the code, or ask the person who gave it to you.', 'bad');
+  return false;
+}
 $('resend').addEventListener('click', async () => { if (await sendCode()) say('If you’re on the list, a new code is on its way.'); });
 $('back').addEventListener('click', () => { $('stepCode').hidden = true; $('stepEmail').hidden = false; say(''); $('email').focus(); });
 $('signout').addEventListener('click', async () => {
   await sb.auth.signOut({ scope: 'local' });
-  $('account').hidden = true; $('signin').hidden = false; $('stepCode').hidden = true; $('stepEmail').hidden = false;
+  $('account').hidden = true; $('signin').hidden = false; $('stepCode').hidden = true; $('stepEmail').hidden = false; $('stepFamilyCode').hidden = false; $('stepNewPw').hidden = true; acctSay('');
   say('You’re signed out.'); window.scrollTo(0, 0);
 });
 $('copy').addEventListener('click', async () => {
@@ -168,6 +286,11 @@ async function showAccount() {
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return;
   $('signin').hidden = true; $('account').hidden = false; window.scrollTo(0, 0);
+  const pending = getPending();
+  if (pending) {
+    setPending('');
+    if (await useCode(pending)) acctSay('Code accepted. Welcome in.');
+  }
   const [acct, arch, ppl, ev, st] = await Promise.all([
     sb.from('account').select('display_name').eq('user_id', user.id).maybeSingle(),
     sb.from('archive').select('name'),
