@@ -23,6 +23,9 @@ h1{font-size:clamp(32px,6vw,44px)}h2{font-size:26px}
 label{display:block;font-weight:700;margin:14px 0 6px}
 input[type=email],input[type=text],input[type=search]{width:100%;min-height:52px;padding:0 14px;font:inherit;font-size:20px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
 input.code{letter-spacing:.4em;font-size:28px;text-align:center}
+.qr{background:#fff;padding:12px;border-radius:12px;display:inline-block}
+.qr img{width:200px;height:200px;display:block}
+.secret{font-family:ui-monospace,monospace;word-break:break-all;font-size:16px}
 .check{display:flex;gap:12px;align-items:center;font-weight:600;margin:16px 0}
 .check input{width:28px;height:28px;accent-color:var(--pond)}
 button,.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 22px;border-radius:12px;border:2px solid var(--pond);background:var(--pond);color:light-dark(#fff,#0f1a15);font:700 19px Inter,sans-serif;cursor:pointer;text-decoration:none}
@@ -120,6 +123,22 @@ summary.linkish{list-style:none}summary.linkish::-webkit-details-marker{display:
     <input id="find" type="search" placeholder="For example: Gerlach">
     <ul class="list" id="people" style="margin-top:10px"></ul>
     <p class="note" id="peopleNote"></p>
+  </section>
+  <section class="card" id="twoStep" hidden>
+    <h2>2-step sign-in</h2>
+    <p class="note" id="tsStatus"></p>
+    <button type="button" id="tsStart" hidden>Set up 2-step</button>
+    <div id="tsEnroll" hidden>
+      <p>Open an authenticator app on your phone (for example Google Authenticator or 1Password), add a new account, and scan this code.</p>
+      <div class="qr"><img id="tsQr" alt="QR code for your authenticator app"></div>
+      <p class="note">Can’t scan? Type this key into the app instead:</p>
+      <p class="secret" id="tsSecret"></p>
+    </div>
+    <form id="tsForm" novalidate hidden>
+      <label for="tsCode">The 6-digit code your app shows</label>
+      <input id="tsCode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+      <button type="submit" style="margin-top:12px" id="tsSubmit">Turn on 2-step</button>
+    </form>
   </section>
   <section class="card" id="addPw">
     <h2>Add a password (optional)</h2>
@@ -281,6 +300,46 @@ $('copy').addEventListener('click', async () => {
   catch { $('copied').textContent = 'Select the address above and copy it.'; }
 });
 
+
+// 2-step sign-in (founder go 6 Dec 2026, 8:00 pm PT: "B"). Shown only to owners and editors, whose
+// powers need a 2-step session (aal2). The database enforces that; this card only sets the factor up.
+let tsFactor = null;
+async function showTwoStep(userId) {
+  const { data: mem } = await sb.from('archive_membership').select('role').eq('user_id', userId).eq('status', 'active');
+  const needs = (mem || []).some(m => m.role === 'owner' || m.role === 'editor');
+  $('twoStep').hidden = !needs; if (!needs) return;
+  ['tsStart', 'tsEnroll', 'tsForm'].forEach(id => $(id).hidden = true);
+  const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  const { data: f } = await sb.auth.mfa.listFactors();
+  const verified = (f?.totp || []).find(x => x.status === 'verified');
+  if (verified && aal?.currentLevel === 'aal2') { $('tsStatus').textContent = 'On. Your owner and editor tools are unlocked for this sign-in.'; return; }
+  if (verified) {
+    tsFactor = verified.id;
+    $('tsStatus').textContent = '2-step is on. Type the code from your app to unlock your owner and editor tools.';
+    $('tsSubmit').textContent = 'Continue'; $('tsForm').hidden = false; return;
+  }
+  $('tsStatus').textContent = 'Your role needs a second step from an app on your phone. It takes about two minutes.';
+  $('tsStart').hidden = false;
+}
+$('tsStart').addEventListener('click', async () => {
+  const { data: f } = await sb.auth.mfa.listFactors();
+  for (const x of (f?.all || [])) if (x.status !== 'verified') await sb.auth.mfa.unenroll({ factorId: x.id });
+  const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Phone' });
+  if (error) { acctSay('2-step setup didn’t start. Please try again, or use Talk to a person.', 'bad'); return; }
+  tsFactor = data.id; $('tsQr').src = data.totp.qr_code; $('tsSecret').textContent = data.totp.secret;
+  $('tsStart').hidden = true; $('tsEnroll').hidden = false; $('tsSubmit').textContent = 'Turn on 2-step'; $('tsForm').hidden = false; $('tsCode').focus();
+});
+$('tsForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const code = $('tsCode').value.replace(/\D/g, '');
+  if (code.length !== 6) { acctSay('The code has 6 numbers.', 'bad'); return; }
+  const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: tsFactor, code });
+  $('tsCode').value = '';
+  if (error) { acctSay('That code didn’t work. Codes change every 30 seconds: try the newest one.', 'bad'); return; }
+  $('tsEnroll').hidden = true; $('tsSecret').textContent = ''; $('tsQr').removeAttribute('src');
+  acctSay('2-step is on.'); await showTwoStep((await sb.auth.getUser()).data.user.id);
+});
+
 let people = [];
 async function showAccount() {
   const { data: { user } } = await sb.auth.getUser();
@@ -307,6 +366,7 @@ async function showAccount() {
   $('stories').innerHTML = (st.data || []).map(s => `<li><span>${esc(s.title)}</span><span class="tag">${esc(s.topic || 'Story')}</span></li>`).join('') || '<li class="note">No stories yet.</li>';
   if (!a) $('stories').insertAdjacentHTML('beforebegin', '<p class="msg bad">Your account isn’t linked to the test family yet. Use Talk to a person below.</p>');
   renderPeople();
+  await showTwoStep(user.id);
 }
 function renderPeople() {
   const q = $('find').value.trim().toLowerCase();
