@@ -102,6 +102,11 @@ body.admin .afoot{display:block;background:light-dark(#f1e7cf,#26192a);color:var
 .afoot a{color:var(--ink);font-weight:600;min-height:44px;display:inline-flex;align-items:center}
 body.admin.big main{zoom:1.15}
 body.admin .band button:not(.quiet):not(.linkish):not(.pill){color:#f8f5ee}body.admin .band button[aria-pressed=true]:not(.quiet):not(.linkish):not(.pill){color:#2a1a2c}
+.age h1{font-size:clamp(30px,5.5vw,40px)}
+.age h1:focus{outline:none}
+.age .choices{display:grid;gap:14px;margin-top:22px}
+.age .choices button{min-height:60px;font-size:21px}
+.age p{font-size:20px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -160,6 +165,25 @@ body.admin .band button:not(.quiet):not(.linkish):not(.pill){color:#f8f5ee}body.
     <p class="note" style="margin-top:10px">A code helps you find your family's archive. You'll still sign in with your email.</p>
   </section>
   <p class="msg" id="msg" role="status" hidden></p>
+</main>
+
+<main class="wrap age" id="ageStep" hidden>
+  <section class="card">
+    <h1 id="ageQ" tabindex="-1">Before we open your family&rsquo;s archive: are you 18 or older?</h1>
+    <div class="choices">
+      <button type="button" id="ageYes">Yes, I&rsquo;m 18 or older</button>
+      <button type="button" class="quiet" id="ageNo">No</button>
+    </div>
+    <p class="msg" id="ageMsg" role="status" hidden></p>
+  </section>
+</main>
+
+<main class="wrap age" id="ageNoStep" hidden>
+  <section class="card">
+    <h1 id="ageNoH" tabindex="-1">Thank you for telling us.</h1>
+    <p>Family archives are for grown-ups for now. Please ask a parent or guardian to get in touch with us.</p>
+    <div class="choices"><button type="button" class="quiet" id="ageSignout">Sign out</button></div>
+  </section>
 </main>
 
 <main class="wrap wide" id="account" hidden>
@@ -361,8 +385,32 @@ function watchRecovery() {
   });
 }
 watchRecovery();
+// Age step (NF-12, migration 0024; founder go 6 Dec 2026, 9:40 pm PT). use_code answers attest_first
+// before it looks at the code. Yes: attest_adult(), then the same code again, no retyping. No: a kind
+// message; nothing is created. No date of birth is asked for or kept.
+function askAge() {
+  return new Promise(resolve => {
+    $('account').hidden = true; $('signin').hidden = true; $('ageNoStep').hidden = true;
+    $('ageMsg').hidden = true; $('ageStep').hidden = false; window.scrollTo(0, 0); $('ageQ').focus();
+    const yes = $('ageYes'), no = $('ageNo');
+    const done = v => { yes.onclick = no.onclick = null; resolve(v); };
+    yes.onclick = async () => {
+      yes.disabled = no.disabled = true;
+      const { error } = await sb.rpc('attest_adult');
+      yes.disabled = no.disabled = false;
+      if (error) { const m = $('ageMsg'); m.textContent = 'That didn’t save. Please try again.'; m.className = 'msg bad'; m.hidden = false; return; }
+      $('ageStep').hidden = true; $('account').hidden = false; done(true);
+    };
+    no.onclick = () => { $('ageStep').hidden = true; $('ageNoStep').hidden = false; window.scrollTo(0, 0); $('ageNoH').focus(); done(false); };
+  });
+}
+$('ageSignout').addEventListener('click', () => { $('ageNoStep').hidden = true; $('signout').click(); });
 async function useCode(code) {
-  const { data, error } = await sb.rpc('use_code', { p_code: code });
+  let { data, error } = await sb.rpc('use_code', { p_code: code });
+  if (!error && data?.result === 'attest_first') {
+    if (!(await askAge())) return null;
+    ({ data, error } = await sb.rpc('use_code', { p_code: code }));
+  }
   if (!error && data?.result === 'open') return true;
   acctSay('That code didn’t open anything for this account. Check the code, or ask the person who gave it to you.', 'bad');
   return false;
@@ -550,7 +598,9 @@ async function showAccount() {
   const pending = getPending();
   if (pending) {
     setPending('');
-    if (await useCode(pending)) acctSay('Code accepted. Welcome in.');
+    const opened = await useCode(pending);
+    if (opened === null) return;
+    if (opened) acctSay('Code accepted. Welcome in.');
   }
   const [acct, arch, ppl, ev, st] = await Promise.all([
     sb.from('account').select('display_name').eq('user_id', user.id).maybeSingle(),
