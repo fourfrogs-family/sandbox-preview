@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Four Frogs admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<style>
+/* Founder admin v1 (choice A, 6 Dec 2026). Same look as the tester page: paper, pond green, one lime accent.
+   Everything here is enforced by the database: this page only shows what the signed-in owner may see. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ec,#13201a);--card:light-dark(#ffffff,#1b2a23);--ink:light-dark(#1f2a24,#eef2ee);--soft:light-dark(#4f5d55,#b9c6bf);--pond:light-dark(#1f6b4f,#86d6b0);--lime:#c6e35b;--line:light-dark(#dcdfd6,#2f4339);--bad:light-dark(#9b1c1c,#ff9d9d);--held:light-dark(#fff4d6,#3a3216)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Playfair Display",Georgia,serif;line-height:1.15;margin:0 0 .4em}
+h1{font-size:clamp(30px,5vw,40px)}h2{font-size:24px}h3{font-size:20px}
+.wrap{max-width:1080px;margin:0 auto;padding:clamp(16px,4vw,36px) 16px 48px}
+.narrow{max-width:560px}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:clamp(16px,3vw,26px);margin-bottom:18px}
+label{display:block;font-weight:700;margin:12px 0 6px}
+input[type=text],input[type=email],input[type=search],input[type=number],textarea,select{width:100%;min-height:48px;padding:8px 12px;font:inherit;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+textarea{min-height:140px;resize:vertical}
+input.code{letter-spacing:.35em;font-size:26px;text-align:center}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;border-radius:12px;border:2px solid var(--pond);background:var(--pond);color:light-dark(#fff,#0f1a15);font:700 17px Inter,sans-serif;cursor:pointer;text-decoration:none;gap:6px}
+button.quiet,.btn.quiet{background:transparent;color:var(--pond)}
+button.warn{border-color:var(--bad);background:transparent;color:var(--bad)}
+button[disabled]{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+.note{font-size:15px;color:var(--soft)}
+.msg{padding:10px 14px;border-radius:12px;margin:10px 0;font-weight:600}
+.msg.bad{border:1.5px solid var(--bad);color:var(--bad)}.msg.ok{border:1.5px solid var(--pond);color:var(--pond)}
+.banner{background:var(--lime);color:#1d2a10;text-align:center;font-weight:700;font-size:15px;padding:8px 16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px}
+.stat{border:1.5px solid var(--line);border-radius:14px;padding:10px 12px}
+.stat b{display:block;font-family:"Playfair Display",Georgia,serif;font-size:30px;color:var(--pond);line-height:1.1}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.tabs button[aria-selected=true]{background:var(--pond);color:light-dark(#fff,#0f1a15)}
+.tabs button[aria-selected=false]{background:transparent;color:var(--pond)}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th,td{text-align:left;padding:10px 8px;border-top:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--soft);border-top:0}
+.list{list-style:none;padding:0;margin:0}
+.item{border-top:1px solid var(--line);padding:12px 0}
+.item:first-child{border-top:0}
+.item.held{background:var(--held);border-radius:12px;padding:12px}
+.tag{font-size:13px;padding:2px 10px;border-radius:99px;background:light-dark(#e7f2ec,#24392f);color:var(--pond);white-space:nowrap}
+.tag.heldtag{background:#c25e00;color:#fff}
+.editor{border:1.5px dashed var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.qr{background:#fff;padding:12px;border-radius:12px;display:inline-block}
+.qr img{width:200px;height:200px;display:block}
+.secret{font-family:ui-monospace,monospace;word-break:break-all;font-size:16px}
+.once{font-family:ui-monospace,monospace;font-size:28px;letter-spacing:.15em;font-weight:700;color:var(--pond)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="banner">Admin · test version · everyone here is a made-up family</div>
+
+<main class="wrap narrow" id="gate">
+  <h1>Admin</h1>
+  <section class="card" id="needSignIn" hidden>
+    <p>Please sign in first, then come back here.</p>
+    <a class="btn" href="../">Go to sign in</a>
+  </section>
+  <section class="card" id="needOwner" hidden>
+    <p>This account doesn't have admin rights here.</p>
+    <a class="btn quiet" href="../">Back</a>
+  </section>
+  <section class="card" id="enroll" hidden>
+    <h2>Set up 2-step sign-in</h2>
+    <p>Admin needs a second step. Open an authenticator app on your phone (for example Google Authenticator or 1Password), add a new account, and scan this code.</p>
+    <div class="qr"><img id="qr" alt="QR code for your authenticator app"></div>
+    <p class="note">Can't scan? Type this key into the app instead:</p>
+    <p class="secret" id="secret"></p>
+    <form id="enrollForm" novalidate>
+      <label for="enrollCode">The 6-digit code your app shows</label>
+      <input id="enrollCode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+      <button type="submit" style="margin-top:12px;width:100%">Turn on 2-step</button>
+    </form>
+  </section>
+  <section class="card" id="challenge" hidden>
+    <h2>Second step</h2>
+    <form id="challengeForm" novalidate>
+      <label for="mfaCode">The 6-digit code from your authenticator app</label>
+      <input id="mfaCode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+      <button type="submit" style="margin-top:12px;width:100%">Continue</button>
+    </form>
+  </section>
+  <p class="msg" id="gateMsg" role="status" hidden></p>
+</main>
+
+<main class="wrap" id="app" hidden>
+  <div class="top">
+    <div><h1 id="archName">Admin</h1><div class="note" id="who"></div></div>
+    <div class="row"><a class="btn quiet" href="https://claude.ai/artifact/FfgiSf7xRH1UKDTEM9WiCS" target="_blank" rel="noopener">Founder Picker ↗</a><a class="btn quiet" href="../">Family view</a><button class="quiet" id="signout">Sign out</button></div>
+  </div>
+  <p class="msg" id="msg" role="status" hidden></p>
+
+  <section class="card" aria-labelledby="hNumbers">
+    <div class="top"><h2 id="hNumbers" style="margin:0">Numbers</h2><button class="quiet" id="refresh">Refresh</button></div>
+    <div class="stats" id="stats"></div>
+    <h3 style="margin-top:18px" id="platformTitle" hidden>Whole platform</h3>
+    <div class="stats" id="platform"></div>
+    <p class="note" id="asOf"></p>
+  </section>
+
+  <section class="card" aria-labelledby="hPeople">
+    <h2 id="hPeople">Members and invitations</h2>
+    <div class="tablewrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th>Last signed in</th></tr></thead><tbody id="members"></tbody></table></div>
+    <h3 style="margin-top:20px">Invite someone</h3>
+    <form id="invForm" class="row" novalidate>
+      <div style="flex:2 1 240px"><label for="invEmail">Their email (optional, recommended)</label><input id="invEmail" type="email" autocomplete="off"></div>
+      <div style="flex:1 1 120px"><label for="invDays">Expires in (days)</label><input id="invDays" type="number" min="1" max="30" value="14"></div>
+      <div style="flex:2 1 240px"><label for="invNote">Note to yourself</label><input id="invNote" type="text" maxlength="200"></div>
+      <button type="submit" style="align-self:flex-end">Create invitation</button>
+    </form>
+    <div id="onceBox" class="card" hidden style="margin-top:14px"><p id="onceLabel"></p><p class="once" id="onceCode"></p><p class="note">Shown once. Copy it now; we only keep a scrambled version.</p><button class="quiet" id="copyOnce">Copy</button></div>
+    <div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>For</th><th>Note</th><th>Expires</th><th>Used</th><th></th></tr></thead><tbody id="invites"></tbody></table></div>
+    <div class="row" style="margin-top:14px"><span id="famState" class="note"></span><button class="quiet" id="famBtn">Set a new family code</button></div>
+  </section>
+
+  <section class="card" aria-labelledby="hContent">
+    <h2 id="hContent">Content</h2>
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="story">Stories</button>
+      <button role="tab" aria-selected="false" data-tab="asset">Pictures</button>
+      <button role="tab" aria-selected="false" data-tab="person">People</button>
+    </div>
+    <label for="q">Search</label>
+    <input id="q" type="search" placeholder="Name, title or caption">
+    <ul class="list" id="content" style="margin-top:12px"></ul>
+    <p class="note" id="contentNote"></p>
+  </section>
+
+  <section class="card" aria-labelledby="hLog">
+    <h2 id="hLog">Recent admin activity</h2>
+    <div class="tablewrap"><table><thead><tr><th>When</th><th>What</th><th>On</th></tr></thead><tbody id="log"></tbody></table></div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+{
+const SB_URL = 'https://dnjxgiwamvvvcgoxjvxo.supabase.co';
+const SB_KEY = 'sb_publishable_cvi4nkjLd6iqIEqUc7hCXA_1iHIpa4t'; // publishable: public by design; database rules decide access
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = d => d ? new Date(d).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+const safeStore = st => { try { st.setItem('_t','1'); st.removeItem('_t'); return st; } catch { return undefined; } };
+let stay = false; try { stay = localStorage.getItem('fff-stay') === '1'; } catch {}
+const storage = safeStore(stay ? localStorage : sessionStorage);
+const sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: !!storage, storage, autoRefreshToken: true, storageKey: 'fff-tester' } });
+const show = (id, on) => { $(id).hidden = !on; };
+function gateSay(t, k) { const m = $('gateMsg'); m.textContent = t; m.className = 'msg ' + (k || 'ok'); m.hidden = !t; }
+function say(t, k) { const m = $('msg'); m.textContent = t; m.className = 'msg ' + (k || 'ok'); m.hidden = !t; if (t) m.scrollIntoView({ block: 'nearest' }); }
+
+let ARCH = null, factorId = null, tab = 'story', HELD = new Map(), ROWS = [];
+
+async function gate() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { show('needSignIn', true); return; }
+  const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aal?.currentLevel === 'aal2') return start();
+  const { data: f } = await sb.auth.mfa.listFactors();
+  const verified = (f?.totp || []).find(x => x.status === 'verified');
+  if (verified) { factorId = verified.id; show('challenge', true); $('mfaCode').focus(); return; }
+  for (const x of (f?.all || [])) if (x.status !== 'verified') await sb.auth.mfa.unenroll({ factorId: x.id });
+  const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Founder phone' });
+  if (error) { gateSay('Couldn’t start 2-step setup: ' + error.message, 'bad'); return; }
+  factorId = data.id; $('qr').src = data.totp.qr_code; $('secret').textContent = data.totp.secret;
+  show('enroll', true); $('enrollCode').focus();
+}
+async function verify(code) {
+  const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code });
+  if (error) { gateSay('That code didn’t work. Codes change every 30 seconds; try the current one.', 'bad'); return; }
+  gateSay(''); start();
+}
+$('enrollForm').addEventListener('submit', e => { e.preventDefault(); verify($('enrollCode').value.replace(/\D/g, '')); });
+$('challengeForm').addEventListener('submit', e => { e.preventDefault(); verify($('mfaCode').value.replace(/\D/g, '')); });
+
+async function start() {
+  const { data: { user } } = await sb.auth.getUser();
+  const { data: mem } = await sb.from('archive_membership').select('archive_id, role').eq('user_id', user.id).eq('status', 'active');
+  const own = (mem || []).find(m => m.role === 'owner');
+  if (!own) { ['enroll', 'challenge'].forEach(i => show(i, false)); show('needOwner', true); return; }
+  ARCH = own.archive_id;
+  const [{ data: a }, { data: acct }] = await Promise.all([
+    sb.from('archive').select('name').eq('id', ARCH).maybeSingle(),
+    sb.from('account').select('display_name').eq('user_id', user.id).maybeSingle(),
+  ]);
+  $('archName').textContent = a?.name || 'Admin';
+  $('who').textContent = `${acct?.display_name || user.email} · owner · 2-step on`;
+  show('gate', false); show('app', true);
+  loadAll();
+}
+function loadAll() { loadNumbers(); loadMembers(); loadInvites(); loadContent(); loadLog(); }
+
+const LABELS = [['members_active','Members'],['joined_today','Joined today'],['invitations_open','Open invitations'],['invitations_used','Invitations used'],
+  ['people','People'],['people_protected','Protected people'],['stories','Stories'],['pictures','Pictures'],['events','Events'],['recipes','Recipes'],
+  ['mysteries_open','Open mysteries'],['mysteries_solved','Mysteries solved'],['mysteries_solved_today','Solved today'],['contributions_waiting','Waiting for review'],
+  ['hidden_items','Hidden items'],['admin_actions_24h','Admin actions (24 h)']];
+async function loadNumbers() {
+  const { data, error } = await sb.rpc('admin_overview', { p_archive: ARCH });
+  if (error) { say('Couldn’t load the numbers. Try signing in again.', 'bad'); return; }
+  $('stats').innerHTML = LABELS.map(([k, l]) => `<div class="stat"><b>${Number(data[k] ?? 0).toLocaleString()}</b>${esc(l)}</div>`).join('');
+  const p = data.platform;
+  show('platformTitle', !!p);
+  $('platform').innerHTML = p ? [['accounts','Accounts'],['accounts_today','New accounts today'],['signed_in_today','Signed in today'],['archives','Archives']]
+    .map(([k, l]) => `<div class="stat"><b>${Number(p[k] ?? 0).toLocaleString()}</b>${esc(l)}</div>`).join('') : '';
+  $('asOf').textContent = `Counted live at ${fmt(data.as_of)}. Family code ${data.family_code_set ? 'is set' : 'not set yet'}.`;
+  $('famState').textContent = data.family_code_set ? 'A family code is set.' : 'No family code yet.';
+}
+async function loadMembers() {
+  const { data } = await sb.rpc('admin_members', { p_archive: ARCH });
+  $('members').innerHTML = (data || []).map(m => `<tr><td>${esc(m.display_name)}</td><td>${esc(m.email_hint)}</td><td>${esc(m.role)}${m.status !== 'active' ? ' · ' + esc(m.status) : ''}</td><td>${fmt(m.joined_at)}</td><td>${fmt(m.last_sign_in)}</td></tr>`).join('') || '<tr><td colspan="5" class="note">No members.</td></tr>';
+}
+async function loadInvites() {
+  const { data } = await sb.from('archive_invitation').select('id, email_lock, note, expires_at, uses, max_uses, revoked_at').eq('archive_id', ARCH).order('created_at', { ascending: false }).limit(30);
+  $('invites').innerHTML = (data || []).map(i => {
+    const live = !i.revoked_at && new Date(i.expires_at) > new Date() && i.uses < i.max_uses;
+    return `<tr><td>${esc(i.email_lock || 'Anyone with the code')}</td><td>${esc(i.note || '')}</td><td>${fmt(i.expires_at)}</td><td>${i.uses} of ${i.max_uses}</td><td>${live ? `<button class="warn" data-revoke="${i.id}">Revoke</button>` : `<span class="note">${i.revoked_at ? 'Revoked' : 'Closed'}</span>`}</td></tr>`;
+  }).join('') || '<tr><td colspan="5" class="note">No invitations yet.</td></tr>';
+}
+function showOnce(label, code) { $('onceLabel').textContent = label; $('onceCode').textContent = code; show('onceBox', true); $('onceBox').scrollIntoView({ block: 'nearest' }); }
+$('copyOnce').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('onceCode').textContent); $('copyOnce').textContent = 'Copied'; } catch { $('copyOnce').textContent = 'Select and copy'; } });
+$('invForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const days = Math.min(30, Math.max(1, parseInt($('invDays').value, 10) || 14));
+  const { data, error } = await sb.rpc('create_invitation', { p_archive: ARCH, p_purpose: 'join', p_email: $('invEmail').value.trim() || null, p_days: days, p_note: $('invNote').value.trim() || null });
+  if (error) { say('Couldn’t create the invitation: ' + error.message, 'bad'); return; }
+  showOnce(`Invitation code${$('invEmail').value ? ' for ' + $('invEmail').value.trim() : ''}. They type it in “Have a code?” on the sign-in page.`, data);
+  $('invEmail').value = ''; $('invNote').value = ''; loadInvites(); loadNumbers();
+});
+$('invites').addEventListener('click', async e => {
+  const id = e.target.dataset.revoke; if (!id) return;
+  e.target.disabled = true;
+  const { error } = await sb.rpc('revoke_invitation', { p_invitation: id });
+  say(error ? 'Couldn’t revoke it.' : 'Invitation revoked. It can’t be used now.', error ? 'bad' : 'ok');
+  loadInvites(); loadNumbers();
+});
+$('famBtn').addEventListener('click', async () => {
+  const { data, error } = await sb.rpc('set_family_code', { p_archive: ARCH });
+  if (error) { say('Couldn’t set the family code.', 'bad'); return; }
+  showOnce('New family code. The old one stops working now. Members use it to find this archive; it lets nobody in on its own.', data);
+  loadNumbers();
+});
+
+const SPEC = {
+  story:  { table: 'story',  cols: 'id, legacy_id, title, body, topic', title: r => r.title, sub: r => [r.legacy_id, r.topic].filter(Boolean).join(' · '), text: r => r.title + ' ' + r.body,
+            fields: [['title', 'Title', 'text'], ['body', 'Story text', 'textarea']] },
+  asset:  { table: 'asset',  cols: 'id, file_name, display_title, display_caption, rights_status, shows_living', title: r => r.display_title || r.file_name, sub: r => r.file_name, text: r => [r.display_title, r.display_caption, r.file_name].join(' '),
+            fields: [['display_title', 'Title', 'text'], ['display_caption', 'Caption', 'textarea']] },
+  person: { table: 'person', cols: 'id, legacy_id, public_label, name_shown, living_status', title: r => r.public_label, sub: r => [r.legacy_id, r.living_status].join(' · '), text: r => r.public_label + ' ' + r.legacy_id,
+            fields: [['public_label', 'Name as shown', 'text']] },
+};
+document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
+  loadContent();
+}));
+async function loadContent() {
+  const s = SPEC[tab];
+  const [{ data: rows }, { data: holds }] = await Promise.all([
+    sb.from(s.table).select(s.cols).eq('archive_id', ARCH).order(tab === 'asset' ? 'file_name' : 'legacy_id').limit(500),
+    sb.from('moderation_hold').select('target_id, reason, held_at').eq('archive_id', ARCH).eq('target_type', tab).is('released_at', null),
+  ]);
+  HELD = new Map((holds || []).map(h => [h.target_id, h]));
+  ROWS = rows || [];
+  renderContent();
+}
+function renderContent() {
+  const s = SPEC[tab], q = $('q').value.trim().toLowerCase();
+  const list = ROWS.filter(r => !q || s.text(r).toLowerCase().includes(q));
+  $('content').innerHTML = list.slice(0, 60).map(r => {
+    const h = HELD.get(r.id);
+    return `<li class="item${h ? ' held' : ''}" data-id="${r.id}">
+      <div class="row" style="justify-content:space-between"><div><b>${esc(s.title(r))}</b> ${h ? '<span class="tag heldtag">Hidden</span>' : ''}<div class="note">${esc(s.sub(r))}${h ? ' · hidden: ' + esc(h.reason) : ''}</div></div>
+      <div class="row"><button class="quiet" data-act="edit">Edit</button>${h ? '<button class="quiet" data-act="unhide">Show again</button>' : '<button class="warn" data-act="hide">Hide</button>'}<button class="quiet" data-act="history">History</button></div></div>
+      <div class="slot"></div></li>`;
+  }).join('') || '<li class="note">Nothing matches.</li>';
+  $('contentNote').textContent = list.length > 60 ? `Showing 60 of ${list.length}. Search to narrow it down.` : '';
+}
+$('q').addEventListener('input', renderContent);
+$('content').addEventListener('click', async e => {
+  const act = e.target.dataset.act; if (!act) return;
+  const li = e.target.closest('.item'), id = li.dataset.id, slot = li.querySelector('.slot'), s = SPEC[tab];
+  const row = ROWS.find(r => r.id === id);
+  if (act === 'edit') {
+    slot.innerHTML = `<form class="editor">${s.fields.map(([k, l, t]) => `<label for="f-${k}">${esc(l)}</label>${t === 'textarea' ? `<textarea id="f-${k}" name="${k}">${esc(row[k])}</textarea>` : `<input id="f-${k}" name="${k}" type="text" value="${esc(row[k])}">`}`).join('')}
+      ${tab === 'person' ? '<p class="note">For someone who may be living, the name must start with “Living”.</p>' : ''}
+      <div class="row" style="margin-top:10px"><button type="submit">Save</button><button type="button" class="quiet" data-act="cancel">Cancel</button></div></form>`;
+    slot.querySelector('form').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const vals = Object.fromEntries(new FormData(ev.target));
+      const { error } = tab === 'person'
+        ? await sb.rpc('admin_update_person_label', { p_person: id, p_public_label: vals.public_label, p_name_shown: null })
+        : await sb.from(s.table).update(vals).eq('id', id);
+      say(error ? 'Didn’t save: ' + error.message : 'Saved. Family members see the change straight away; the old version is kept in History.', error ? 'bad' : 'ok');
+      if (!error) { loadContent(); loadLog(); }
+    });
+  } else if (act === 'cancel') {
+    slot.innerHTML = '';
+  } else if (act === 'hide' || act === 'unhide') {
+    slot.innerHTML = `<form class="editor"><label for="why">${act === 'hide' ? 'Why are you hiding this? (kept in the log)' : 'Why show it again? (optional)'}</label><input id="why" type="text" maxlength="300">
+      <div class="row" style="margin-top:10px"><button type="submit" class="${act === 'hide' ? 'warn' : ''}">${act === 'hide' ? 'Hide from family' : 'Show again'}</button><button type="button" class="quiet" data-act="cancel">Cancel</button></div></form>`;
+    slot.querySelector('#why').focus();
+    slot.querySelector('form').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const why = slot.querySelector('#why').value.trim();
+      if (act === 'hide' && why.length < 3) { say('Please give a short reason.', 'bad'); return; }
+      const { error } = await sb.rpc(act === 'hide' ? 'admin_hide' : 'admin_unhide', { p_type: tab, p_id: id, p_reason: why });
+      say(error ? 'Didn’t work: ' + error.message : (act === 'hide' ? 'Hidden. Members and researchers can’t see it; you still can.' : 'Visible to family again.'), error ? 'bad' : 'ok');
+      if (!error) { loadContent(); loadNumbers(); loadLog(); }
+    });
+  } else if (act === 'history') {
+    const { data, error } = await sb.rpc('admin_history', { p_type: tab, p_id: id });
+    if (error) { slot.innerHTML = '<p class="msg bad">Couldn’t load the history.</p>'; return; }
+    const keys = s.fields.map(f => f[0]);
+    slot.innerHTML = `<div class="editor"><h3>History</h3>${(data || []).map(h => `<div class="item"><div class="note">${fmt(h.changed_at)} · ${esc(h.actor_name)}</div>${keys.filter(k => JSON.stringify(h.old_row[k]) !== JSON.stringify(h.new_row[k])).map(k => `<div><b>${esc(k)}</b>: was “${esc(String(h.old_row[k] ?? '').slice(0, 300))}”</div>`).join('') || '<div class="note">Other details changed.</div>'}</div>`).join('') || '<p class="note">No edits yet.</p>'}<button class="quiet" data-act="cancel">Close</button></div>`;
+  }
+});
+async function loadLog() {
+  const { data } = await sb.from('audit_event').select('occurred_at, action, target_table').eq('archive_id', ARCH).order('occurred_at', { ascending: false }).limit(20);
+  $('log').innerHTML = (data || []).map(r => `<tr><td>${fmt(r.occurred_at)}</td><td>${esc(r.action)}</td><td>${esc(r.target_table || '')}</td></tr>`).join('') || '<tr><td colspan="3" class="note">Nothing yet.</td></tr>';
+}
+$('refresh').addEventListener('click', loadAll);
+$('signout').addEventListener('click', async () => { await sb.auth.signOut({ scope: 'local' }); location.href = '../'; });
+gate();
+}
+</script>
+</body>
+</html>
