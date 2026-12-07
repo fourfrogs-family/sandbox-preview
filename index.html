@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Four Frogs tester sign-in</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Playfair+Display:wght@700&family=Grandstander:wght@700&display=swap" rel="stylesheet">
 <style>
 /* VOICE plain and kind, large print (Dad Test). IDEA one card on a pond-coloured page: email, code, in.
    PICTURE the sign-in card itself. COLOUR paper, pond green, one lime accent (the Add a memory colour).
@@ -54,24 +54,63 @@ input[type=password]{width:100%;min-height:52px;padding:0 14px;font:inherit;font
 summary.linkish{list-style:none}summary.linkish::-webkit-details-marker{display:none}
 textarea{width:100%;min-height:140px;padding:12px 14px;font:inherit;font-size:19px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);resize:vertical}
 select{min-height:52px;padding:0 12px;font:inherit;font-size:18px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);max-width:100%}
-.offices{border:1.5px solid var(--line);border-radius:12px;max-height:340px;overflow:auto;padding:4px 12px;margin-top:10px}
-.offices fieldset{border:0;margin:0;padding:6px 0}
-.offices legend{font-weight:700;font-size:15px;color:var(--soft);padding:6px 0}
-.offices label{display:flex;gap:12px;align-items:center;font-weight:600;margin:0;min-height:44px}
+.offices{border:1.5px solid var(--line);border-radius:12px;padding:4px 12px;margin-top:10px}
+.offices fieldset{border:0;margin:0;padding:6px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));column-gap:16px}
+.offices legend{font-weight:700;font-size:16px;color:var(--soft);padding:6px 0}
+.offices label{display:flex;gap:12px;align-items:center;font-weight:600;margin:0;min-height:44px;padding:4px 0}
+.offices label .nm{display:flex;flex-direction:column}
 .offices input{width:24px;height:24px;flex:none;accent-color:var(--pond)}
-.offices .note{font-weight:400;margin-left:auto;text-align:right}
+.offices .note{font-weight:400;font-size:16px}
 .thread{border-top:1px solid var(--line);padding:16px 0}.thread:first-child{border-top:0}
 .thread .q{white-space:pre-wrap;margin:6px 0 10px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{font-size:15px;padding:4px 12px;border-radius:99px;border:1.5px solid var(--line)}
+.chip{font-size:16px;padding:4px 12px;border-radius:99px;border:1.5px solid var(--line)}
 .chip.saved{border-color:var(--soft)}.chip.filed{border-color:var(--pond);color:var(--pond)}.chip.replied{background:var(--pond);border-color:var(--pond);color:light-dark(#fff,#0f1a15)}.chip.no_channel{border-style:dashed;color:var(--bad);border-color:var(--bad)}
 .reply{border-left:4px solid var(--lime);padding:6px 0 6px 12px;margin-top:10px;white-space:pre-wrap}
 [hidden]{display:none!important}
+.sr{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.deskstat{margin:12px 0 0}
+.filt{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:24px 0 4px}
+.reply details{margin-top:4px}.reply summary{cursor:pointer;color:var(--soft);font-size:16px;min-height:44px;display:inline-flex;align-items:center}
+/* Admin shell (Design Frog, 6 Dec 2026): one Four Frogs world. Design system tokens; handbook values win. */
+.band,.pills,.afoot{display:none}
+body.admin{--bg:light-dark(#f8f5ee,#1a1220);--card:light-dark(#ffffff,#26192a);--ink:light-dark(#2a1a2c,#f1e7cf);--soft:light-dark(#5c4660,#d6c7d8);--pond:light-dark(#351f38,#cad942);--line:light-dark(#e3d9c6,#4a2f4e);--lime:#cad942}
+body.admin button:not(.quiet):not(.linkish):not(.pill),body.admin .btn:not(.quiet){color:light-dark(#f8f5ee,#2a1a2c)}
+body.admin .banner,body.admin .help,body.admin #account>.top{display:none}
+body.admin .band{display:block;background:#351f38;color:#f8f5ee}
+.band .in{max-width:880px;margin:0 auto;padding:8px 16px;display:flex;align-items:center;gap:10px}
+.band .brand{display:flex;align-items:center;gap:10px;color:#f8f5ee;text-decoration:none;margin-right:auto;min-height:44px}
+.band .brand span{font:700 19px/1 Grandstander,"Playfair Display",serif}
+.band button{min-height:44px;min-width:44px;padding:0 12px;font-size:17px;border-radius:99px;border:2px solid #cad942;background:transparent;color:#f8f5ee}
+.band button[aria-pressed=true]{background:#cad942;color:#2a1a2c}
+.band .who{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:#cad942;color:#2a1a2c;font-weight:700;font-size:16px}
+body.admin .pills{display:block;position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1.5px solid var(--line)}
+.pills .in{max-width:880px;margin:0 auto;padding:10px 16px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.pill{flex:none;min-height:44px;padding:0 18px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:600 17px Inter,sans-serif;cursor:pointer}
+.pill[aria-current=page]{background:#351f38;border-color:#351f38;color:#f8f5ee}
+body.admin #account{padding-top:20px}
+body.admin [data-view]{display:none}body.admin [data-view].on{display:block}
+body:not(.admin) .adminonly{display:none!important}
+.lcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px 24px}
+.lcols h3{font:700 16px Inter,sans-serif;color:var(--soft);margin:14px 0 4px;text-transform:none}
+.lcols a{display:flex;align-items:center;min-height:44px;color:var(--ink);font-weight:600;text-decoration:none;border-bottom:1px solid var(--line)}
+.lcols a:hover{color:var(--pond);text-decoration:underline}
+.btab{width:100%;border-collapse:collapse}.btab td{padding:10px 8px 10px 0;border-top:1px solid var(--line);vertical-align:top;word-break:break-word}
+.btab td:first-child{font-weight:600}.btab .off{color:var(--soft);text-decoration:line-through}
+body.admin .afoot{display:block;background:light-dark(#f1e7cf,#26192a);color:var(--ink);margin-top:32px}
+.afoot .in{max-width:880px;margin:0 auto;padding:22px 16px 170px;display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between}
+.afoot a{color:var(--ink);font-weight:600;min-height:44px;display:inline-flex;align-items:center}
+body.admin.big main{zoom:1.15}
+body.admin .band button:not(.quiet):not(.linkish):not(.pill){color:#f8f5ee}body.admin .band button[aria-pressed=true]:not(.quiet):not(.linkish):not(.pill){color:#2a1a2c}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div class="banner">Test version. Everyone you'll see is a made-up family.</div>
+<header class="band"><div class="in"><a class="brand" href="https://fourfrogs.family/" target="_blank" rel="noopener"><svg width="32" height="31" viewBox="0 0 64 62" aria-hidden="true"><ellipse cx="32" cy="40" rx="26" ry="19" fill="#cad942"/><ellipse cx="17" cy="57" rx="8" ry="4" fill="#a9b636"/><ellipse cx="47" cy="57" rx="8" ry="4" fill="#a9b636"/><circle cx="18" cy="20" r="11" fill="#cad942"/><circle cx="46" cy="20" r="11" fill="#cad942"/><circle cx="18" cy="19" r="5" fill="#f1e7cf"/><circle cx="46" cy="19" r="5" fill="#f1e7cf"/><circle cx="18" cy="19" r="2.4" fill="#2a1a2c"/><circle cx="46" cy="19" r="2.4" fill="#2a1a2c"/><path d="M22 42 Q32 50 42 42" stroke="#2a1a2c" stroke-width="3" fill="none" stroke-linecap="round"/></svg><span>Four Frogs Family</span></a><button type="button" id="bigger" aria-pressed="false" aria-label="Bigger text">A+</button><span class="who" id="aWho" aria-hidden="true">HG</span></div></header>
+<nav class="pills" aria-label="Admin"><div class="in" id="pills">
+<button type="button" class="pill" data-go="desk">Desk</button><button type="button" class="pill" data-go="decisions">Decisions</button><button type="button" class="pill" data-go="links">Links</button><button type="button" class="pill" data-go="buttons">Buttons</button><button type="button" class="pill" data-go="family">Test family</button><button type="button" class="pill" data-go="account">Account</button>
+</div></nav>
 
 <main class="wrap" id="signin">
   <h1>Sign in</h1>
@@ -129,38 +168,39 @@ select{min-height:52px;padding:0 12px;font:inherit;font-size:18px;border:2px sol
     <button class="quiet" id="signout">Sign out</button>
   </div>
   <p class="msg" id="acctMsg" role="status" hidden></p>
-  <section class="card" id="desk" hidden aria-labelledby="deskTitle">
-    <h2 id="deskTitle">Founder Desk</h2>
-    <p class="note">Only you can see this. Ask one question to one office or many. Each office's real status shows below: <b>Saved</b> means it's stored here and not yet in any mailbox; <b>Filed</b> means it's in that office's mailbox (filed is not the same as read); <b>Replied</b> means their answer was found and recorded.</p>
+  <section class="card" id="desk" data-view="desk" hidden aria-labelledby="deskTitle">
+    <h2 id="deskTitle" class="sr">Desk</h2>
     <form id="deskForm" novalidate>
-      <label for="deskBody">Your question</label>
+      <label for="deskBody" class="sr">Question</label>
       <textarea id="deskBody" maxlength="4000" required></textarea>
-      <label for="deskFind">Send to</label>
-      <input id="deskFind" type="search" placeholder="Find an office, for example QC" autocomplete="off">
+      <label for="deskFind" class="sr">Find an office</label>
+      <input id="deskFind" type="search" placeholder="Find an office" autocomplete="off" style="margin-top:12px">
       <div class="row" style="justify-content:flex-start;margin-top:10px">
         <button type="button" class="quiet" id="deskAll">Select all</button>
         <button type="button" class="quiet" id="deskNone">Clear</button>
-        <span class="note" id="deskCount" role="status" style="align-self:center">No offices chosen</span>
+        <span class="sr" id="deskCount" role="status">No offices chosen</span>
       </div>
       <div class="offices" id="deskOffices"></div>
-      <button type="submit" style="margin-top:14px" class="full">Save and queue question</button>
+      <button type="submit" style="margin-top:14px" class="full" id="deskSend">Choose an office</button>
+      <p class="msg deskstat" id="deskStatus" role="status" hidden></p>
     </form>
-    <div class="top" style="margin-top:24px">
-      <h2 style="margin:0">Questions</h2>
-      <div class="row"><label for="deskFilter" class="note" style="margin:0;align-self:center">Show</label><select id="deskFilter"><option value="">All offices</option></select><button type="button" class="quiet" id="deskRefresh">Refresh</button></div>
-    </div>
+    <h2 class="sr">Questions</h2>
+    <div class="filt"><label for="deskFilter" class="sr">Show questions for</label><select id="deskFilter"><option value="">All offices</option></select><button type="button" class="quiet" id="deskRefresh">Refresh</button></div>
     <div id="deskList"><p class="note">No questions yet.</p></div>
   </section>
-  <section class="card"><div class="stats" id="stats"></div></section>
-  <section class="card"><h2>Family stories</h2><ul class="list" id="stories"></ul></section>
-  <section class="card">
+  <section class="card adminonly" data-view="decisions"><h2 class="sr">Decisions</h2><div class="row" style="justify-content:flex-start"><a class="btn" href="https://claude.ai/artifact/FfgiSf7xRH1UKDTEM9WiCS" target="_blank" rel="noopener">Open decisions ↗</a></div></section>
+  <section class="card adminonly" data-view="links"><h2 class="sr">Links</h2><div class="lcols" id="aLinks"></div></section>
+  <section class="card adminonly" data-view="buttons"><h2 class="sr">Site buttons</h2><table class="btab"><tbody id="aBtns"><tr><td>Loading…</td></tr></tbody></table><div class="row" style="justify-content:flex-start;margin-top:14px"><a class="btn" href="https://docs.google.com/spreadsheets/d/1lsKkPibjVvsMmorHdBespOLavyXGfIU6p377CyG_2hA/edit" target="_blank" rel="noopener">Edit in the sheet ↗</a><button type="button" class="quiet" id="aBtnsReload">Refresh</button></div></section>
+  <section class="card" data-view="family"><div class="stats" id="stats"></div></section>
+  <section class="card" data-view="family"><h2>Family stories</h2><ul class="list" id="stories"></ul></section>
+  <section class="card" data-view="family">
     <h2>People</h2>
     <label for="find">Find someone by name</label>
     <input id="find" type="search" placeholder="For example: Gerlach">
     <ul class="list" id="people" style="margin-top:10px"></ul>
     <p class="note" id="peopleNote"></p>
   </section>
-  <section class="card" id="twoStep" hidden>
+  <section class="card" id="twoStep" data-view="account" hidden>
     <h2>2-step sign-in</h2>
     <p class="note" id="tsStatus"></p>
     <button type="button" id="tsStart" hidden>Set up 2-step</button>
@@ -176,7 +216,7 @@ select{min-height:52px;padding:0 12px;font:inherit;font-size:18px;border:2px sol
       <button type="submit" style="margin-top:12px" id="tsSubmit">Turn on 2-step</button>
     </form>
   </section>
-  <section class="card" id="addPw">
+  <section class="card" id="addPw" data-view="account">
     <h2>Add a password (optional)</h2>
     <p class="note">Email codes keep working. A password is handy with a password manager.</p>
     <form id="addPwForm" novalidate>
@@ -185,7 +225,8 @@ select{min-height:52px;padding:0 12px;font:inherit;font-size:18px;border:2px sol
       <button type="submit" style="margin-top:12px">Save password</button>
     </form>
   </section>
-  <section class="card"><h2>My privacy</h2><p>What we keep about you, and how to delete your test account: <a href="notice.html">read the tester notice</a>.</p></section>
+  <section class="card adminonly" data-view="account"><button type="button" class="quiet" id="aSignout">Sign out</button></section>
+  <section class="card" data-view="account"><h2>My privacy</h2><p>What we keep about you, and how to delete your test account: <a href="notice.html">read the tester notice</a>.</p></section>
 </main>
 
 <section class="wrap help" aria-labelledby="talk">
@@ -197,6 +238,8 @@ select{min-height:52px;padding:0 12px;font:inherit;font-size:18px;border:2px sol
     <p class="note" id="copied" role="status"></p>
   </div>
 </section>
+
+<footer class="afoot"><div class="in"><b>Made with every generation in mind</b><span style="display:flex;gap:18px;flex-wrap:wrap"><a href="https://fourfrogs.family/" target="_blank" rel="noopener">fourfrogs.family ↗</a><a href="https://fourfrogs.family/about/" target="_blank" rel="noopener">About us ↗</a></span></div></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -328,7 +371,7 @@ $('resend').addEventListener('click', async () => { if (await sendCode()) say('I
 $('back').addEventListener('click', () => { $('stepCode').hidden = true; $('stepEmail').hidden = false; say(''); $('email').focus(); });
 $('signout').addEventListener('click', async () => {
   await sb.auth.signOut({ scope: 'local' });
-  $('account').hidden = true; $('signin').hidden = false; $('stepCode').hidden = true; $('stepEmail').hidden = false; $('stepFamilyCode').hidden = false; $('stepNewPw').hidden = true; acctSay('');
+  setAdmin(false); $('account').hidden = true; $('signin').hidden = false; $('stepCode').hidden = true; $('stepEmail').hidden = false; $('stepFamilyCode').hidden = false; $('stepNewPw').hidden = true; acctSay('');
   say('You’re signed out.'); window.scrollTo(0, 0);
 });
 $('copy').addEventListener('click', async () => {
@@ -380,12 +423,14 @@ $('tsForm').addEventListener('submit', async e => {
 // returns nothing to anyone else (migration 0021). Statuses come from the database; this page never
 // pretends a question was delivered or answered.
 let deskOffices = [];
-const STATUS = { saved: 'Saved, waiting to be filed', filed: 'Filed in mailbox', no_channel: 'No channel yet', replied: 'Replied' };
+function deskSay(text, kind) { const m = $('deskStatus'); m.textContent = text; m.className = 'msg deskstat ' + (kind || 'ok'); m.hidden = !text; if (text) m.scrollIntoView({ block: 'nearest' }); }
+const STATUS = { saved: 'Saved', filed: 'Filed', no_channel: 'No channel yet', replied: 'Replied' };
 async function loadDesk() {
   const { data: offices } = await sb.from('desk_office').select('id, name, platform, channel, note, active').eq('active', true).order('name');
   deskOffices = offices || [];
   $('desk').hidden = deskOffices.length === 0;
-  if (!deskOffices.length) return;
+  if (!deskOffices.length) { setAdmin(false); return; }
+  setAdmin(true);
   renderOffices();
   $('deskFilter').innerHTML = '<option value="">All offices</option>' + deskOffices.map(o => `<option value="${o.id}">${esc(o.name)}</option>`).join('');
   await renderDeskList();
@@ -393,18 +438,19 @@ async function loadDesk() {
 function renderOffices() {
   const q = $('deskFind').value.trim().toLowerCase();
   const chosen = new Set([...document.querySelectorAll('#deskOffices input:checked')].map(i => i.value));
-  const groups = [['mailbox_to_claude', 'Claude offices (mailbox)'], ['mailbox_to_chatgpt', 'ChatGPT offices (mailbox)'], ['none', 'No channel from here yet']];
+  const groups = [['mailbox_to_claude', 'Claude'], ['mailbox_to_chatgpt', 'ChatGPT'], ['none', 'No channel yet']];
   $('deskOffices').innerHTML = groups.map(([ch, title]) => {
     const list = deskOffices.filter(o => o.channel === ch && (!q || o.name.toLowerCase().includes(q)));
     if (!list.length) return '';
     return `<fieldset><legend>${esc(title)}</legend>` + list.map(o =>
-      `<label><input type="checkbox" value="${o.id}"${chosen.has(o.id) ? ' checked' : ''}> ${esc(o.name)}${o.note ? `<span class="note">${esc(o.note)}</span>` : ''}</label>`).join('') + '</fieldset>';
+      `<label><input type="checkbox" value="${o.id}"${chosen.has(o.id) ? ' checked' : ''}><span class="nm">${esc(o.name)}</span></label>`).join('') + '</fieldset>';
   }).join('') || '<p class="note">No office matches.</p>';
   countChosen();
 }
 function countChosen() {
   const n = document.querySelectorAll('#deskOffices input:checked').length;
   $('deskCount').textContent = n ? `${n} office${n === 1 ? '' : 's'} chosen` : 'No offices chosen';
+  $('deskSend').textContent = n ? `Send to ${n} office${n === 1 ? '' : 's'}` : 'Choose an office';
 }
 $('deskOffices').addEventListener('change', countChosen);
 $('deskFind').addEventListener('input', renderOffices);
@@ -416,14 +462,14 @@ $('deskForm').addEventListener('submit', async e => {
   e.preventDefault();
   const body = $('deskBody').value.trim();
   const ids = [...document.querySelectorAll('#deskOffices input:checked')].map(i => i.value);
-  if (!body) { acctSay('Please type your question first.', 'bad'); $('deskBody').focus(); return; }
-  if (!ids.length) { acctSay('Please choose at least one office.', 'bad'); $('deskFind').focus(); return; }
-  const btn = e.submitter; if (btn) btn.disabled = true;
+  if (!body) { deskSay('Type your question in the box above first.', 'bad'); $('deskBody').focus({ preventScroll: true }); return; }
+  if (!ids.length) { deskSay('Tick at least one office in the list above.', 'bad'); $('deskOffices').querySelector('input')?.focus({ preventScroll: true }); return; }
+  const btn = $('deskSend'); const label = btn.textContent; btn.disabled = true; btn.textContent = 'Saving…'; deskSay('');
   const { data, error } = await sb.rpc('desk_send', { p_body: body, p_offices: ids });
-  if (btn) btn.disabled = false;
-  if (error) { acctSay('That didn’t save. Nothing was sent. Please try again; if it keeps failing, unlock 2-step above first.', 'bad'); return; }
+  btn.disabled = false; btn.textContent = label;
+  if (error) { deskSay('That didn’t save, and nothing was sent. Please try again. If it keeps failing, unlock 2-step under Account.', 'bad'); return; }
   $('deskBody').value = ''; document.querySelectorAll('#deskOffices input').forEach(i => i.checked = false); countChosen();
-  acctSay(`Saved as question ${data.ref} for ${data.recipients} office${data.recipients === 1 ? '' : 's'}. It isn’t in any mailbox yet; the status below changes to Filed when it is.`);
+  deskSay(`Saved for ${data.recipients} office${data.recipients === 1 ? '' : 's'}. Not in any mailbox yet: each one turns to Filed when it is.`);
   await renderDeskList();
 });
 async function renderDeskList() {
@@ -439,10 +485,10 @@ async function renderDeskList() {
     const rs = (recs || []).filter(r => r.message_id === m.id && (!filter || r.office_id === filter));
     const ps = (reps || []).filter(r => r.message_id === m.id && (!filter || r.office_id === filter));
     const when = new Date(m.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-    return `<article class="thread"><div class="note">Question ${esc(m.ref)} · ${esc(when)}</div><p class="q">${esc(m.body)}</p>
-      <div class="chips">${rs.map(r => `<span class="chip ${esc(r.status)}">${esc(name(r.office_id))}: ${esc(STATUS[r.status] || r.status)}${r.filed_ref ? ` (${esc(r.filed_ref)})` : ''}</span>`).join('')}</div>
-      ${rs.some(r => r.status === 'no_channel') ? `<p class="note">Some offices have no channel from here yet. <button type="button" class="linkish" data-copy="${esc(m.ref)}">Copy the question</button> to paste it to them yourself.</p>` : ''}
-      ${ps.map(p => `<div class="reply"><b>${esc(name(p.office_id))}</b> <span class="note">(${esc(p.source_ref)})</span>\n${esc(p.body)}</div>`).join('')}
+    return `<article class="thread"><div class="note">${esc(when)}</div><p class="q">${esc(m.body)}</p>
+      <div class="chips">${rs.map(r => `<span class="chip ${esc(r.status)}">${esc(name(r.office_id))}: ${esc(STATUS[r.status] || r.status)}</span>`).join('')}</div>
+      ${rs.some(r => r.status === 'no_channel') ? `<p class="note"><button type="button" class="linkish" data-copy="${esc(m.ref)}">Copy the question</button> for offices with no channel yet.</p>` : ''}
+      ${ps.map(p => `<div class="reply"><b>${esc(name(p.office_id))}</b>\n${esc(p.body)}${p.source_ref ? `<details><summary>Details</summary><span class="note">${esc(p.source_ref)}</span></details>` : ''}</div>`).join('')}
     </article>`;
   }).join('') || '<p class="note">No questions yet.</p>';
   $('deskList').querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
@@ -450,6 +496,51 @@ async function renderDeskList() {
     try { await navigator.clipboard.writeText(`Founder Desk question ${m.ref}:\n\n${m.body}`); b.textContent = 'Copied'; } catch { b.textContent = 'Select and copy the text above'; }
   }));
 }
+
+// Admin shell: shown only when the database returns Founder Desk offices (founder, 2-step).
+const LINKS = [
+ ['Live sites', [['Four Frogs Family home','https://fourfrogs.family/'],['Your family (waitlist)','https://fourfrogs.family/your-family/'],['About us','https://fourfrogs.family/about/'],['How I built this','https://fourfrogs.family/how-i-built-this/'],['Family Stories','https://fourfrogs.family/family-stories/'],['Silly Gilly','https://fourfrogs.family/silly-gilly/'],['Example archive','https://fourfrogs.family/mustermann-vandersample/'],['Georgeson–Hiam archive','https://fourfrogs.family/georgeson-hiam/'],['Harris–Ledford archive','https://fourfrogs.family/harris-ledford-archive/']]],
+ ['Code (GitHub)', [['Four Frogs on GitHub','https://github.com/fourfrogs-family'],['Main site','https://github.com/fourfrogs-family/fourfrogs-family.github.io'],['Platform','https://github.com/fourfrogs-family/platform'],['Frog mailbox','https://github.com/fourfrogs-family/engineering-handbook'],['Sandbox preview','https://github.com/fourfrogs-family/sandbox-preview']]],
+ ['Hosting and monitoring', [['Cloudflare','https://dash.cloudflare.com/'],['Porkbun (domain)','https://porkbun.com/account/domainsSpeedy'],['UptimeRobot monitors','https://dashboard.uptimerobot.com/monitors'],['GitHub Pages settings','https://github.com/fourfrogs-family/fourfrogs-family.github.io/settings/pages']]],
+ ['Database (Supabase)', [['Supabase projects','https://supabase.com/dashboard/projects'],['Sandbox project','https://supabase.com/dashboard/project/dnjxgiwamvvvcgoxjvxo'],['Sandbox security warnings','https://supabase.com/dashboard/project/dnjxgiwamvvvcgoxjvxo/advisors/security']]],
+ ['Google Workspace', [['Google Admin','https://admin.google.com/'],['Gmail','https://mail.google.com/'],['Drive','https://drive.google.com/']]],
+ ['Claude', [['Claude','https://claude.ai/'],['Projects','https://claude.ai/projects'],['Admin (Studio page)','https://claude.ai/artifact/FfgiSf7xRH1UKDTEM9WiCS']]]];
+const BTN_EP = 'https://script.google.com/macros/s/AKfycbwFD29exRQ9k-Oqk-W1jYpea9bSLcPtEfwSwzsEL4YVQOd0YQrM9ILty4FtaCMsmJcw/exec';
+const VIEWS = ['desk','decisions','links','buttons','family','account'];
+let isAdmin = false;
+function setAdmin(on) {
+  isAdmin = on; document.body.classList.toggle('admin', on);
+  if (!on) { document.querySelectorAll('[data-view]').forEach(el => el.classList.remove('on')); return; }
+  $('aLinks').innerHTML = LINKS.map(([g, ls]) => `<div><h3>${esc(g)}</h3>${ls.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)} ↗</a>`).join('')}</div>`).join('');
+  let v = ''; try { v = sessionStorage.getItem('fff-admin-view') || ''; } catch {}
+  go(VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : (VIEWS.includes(v) ? v : 'desk'), true);
+}
+function go(v, quiet) {
+  if (!isAdmin) return;
+  document.querySelectorAll('[data-view]').forEach(el => el.classList.toggle('on', el.dataset.view === v));
+  document.querySelectorAll('.pill').forEach(p => { if (p.dataset.go === v) p.setAttribute('aria-current', 'page'); else p.removeAttribute('aria-current'); });
+  try { sessionStorage.setItem('fff-admin-view', v); } catch {}
+  if (v === 'buttons') loadBtns();
+  if (!quiet) window.scrollTo(0, 0);
+}
+$('pills').addEventListener('click', e => { const b = e.target.closest('.pill'); if (b) go(b.dataset.go); });
+window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIEWS.includes(v)) go(v); });
+$('aSignout').addEventListener('click', () => $('signout').click());
+let big = false; try { big = localStorage.getItem('fff-big') === '1'; } catch {}
+function setBig(b) { big = b; document.body.classList.toggle('big', b); $('bigger').setAttribute('aria-pressed', b); try { localStorage.setItem('fff-big', b ? '1' : '0'); } catch {} }
+setBig(big); $('bigger').addEventListener('click', () => setBig(!big));
+let btnsLoaded = false;
+async function loadBtns(force) {
+  if (btnsLoaded && !force) return;
+  $('aBtns').innerHTML = '<tr><td>Loading…</td></tr>';
+  try {
+    const d = await (await fetch(BTN_EP + (force ? '?t=' + Date.now() : ''))).json();
+    const rows = Object.entries(d.buttons || {});
+    $('aBtns').innerHTML = rows.map(([k, b]) => `<tr><td class="${b.on === false ? 'off' : ''}">${esc(b.t || k)}</td><td><a href="${esc(b.u)}" target="_blank" rel="noopener">${esc(b.u.replace(/^https:\/\/fourfrogs\.family/, '').replace(/^mailto:([^?]*).*/, '$1') || '/')}</a></td><td>${b.on === false ? 'Hidden' : ''}</td></tr>`).join('') || '<tr><td>No buttons in the sheet.</td></tr>';
+    btnsLoaded = true;
+  } catch { $('aBtns').innerHTML = '<tr><td>Couldn’t reach the buttons sheet. Try Refresh.</td></tr>'; }
+}
+$('aBtnsReload').addEventListener('click', () => loadBtns(true));
 
 let people = [];
 async function showAccount() {
@@ -468,6 +559,7 @@ async function showAccount() {
     sb.from('event').select('id', { count: 'exact', head: true }),
     sb.from('story').select('title, topic, surprise_pick').order('legacy_id'),
   ]);
+  $('aWho').textContent = (acct.data?.display_name || user.email || '').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
   $('who').textContent = `Signed in as ${acct.data?.display_name || user.email}${STAY ? ' · stays signed in on this device' : ''}`;
   const a = arch.data?.[0];
   $('title').textContent = a ? a.name : 'My account';
