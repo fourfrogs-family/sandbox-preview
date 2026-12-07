@@ -52,6 +52,20 @@ button.quiet{background:transparent;color:var(--pond)}
 input[type=password]{width:100%;min-height:52px;padding:0 14px;font:inherit;font-size:20px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
 .linkish{background:none;border:0;padding:0;min-height:44px;color:var(--pond);font:600 18px Inter,sans-serif;text-decoration:underline;cursor:pointer;display:inline-flex;align-items:center}
 summary.linkish{list-style:none}summary.linkish::-webkit-details-marker{display:none}
+textarea{width:100%;min-height:140px;padding:12px 14px;font:inherit;font-size:19px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);resize:vertical}
+select{min-height:52px;padding:0 12px;font:inherit;font-size:18px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);max-width:100%}
+.offices{border:1.5px solid var(--line);border-radius:12px;max-height:340px;overflow:auto;padding:4px 12px;margin-top:10px}
+.offices fieldset{border:0;margin:0;padding:6px 0}
+.offices legend{font-weight:700;font-size:15px;color:var(--soft);padding:6px 0}
+.offices label{display:flex;gap:12px;align-items:center;font-weight:600;margin:0;min-height:44px}
+.offices input{width:24px;height:24px;flex:none;accent-color:var(--pond)}
+.offices .note{font-weight:400;margin-left:auto;text-align:right}
+.thread{border-top:1px solid var(--line);padding:16px 0}.thread:first-child{border-top:0}
+.thread .q{white-space:pre-wrap;margin:6px 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:15px;padding:4px 12px;border-radius:99px;border:1.5px solid var(--line)}
+.chip.saved{border-color:var(--soft)}.chip.filed{border-color:var(--pond);color:var(--pond)}.chip.replied{background:var(--pond);border-color:var(--pond);color:light-dark(#fff,#0f1a15)}.chip.no_channel{border-style:dashed;color:var(--bad);border-color:var(--bad)}
+.reply{border-left:4px solid var(--lime);padding:6px 0 6px 12px;margin-top:10px;white-space:pre-wrap}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -115,6 +129,28 @@ summary.linkish{list-style:none}summary.linkish::-webkit-details-marker{display:
     <button class="quiet" id="signout">Sign out</button>
   </div>
   <p class="msg" id="acctMsg" role="status" hidden></p>
+  <section class="card" id="desk" hidden aria-labelledby="deskTitle">
+    <h2 id="deskTitle">Founder Desk</h2>
+    <p class="note">Only you can see this. Ask one question to one office or many. Each office's real status shows below: <b>Saved</b> means it's stored here and not yet in any mailbox; <b>Filed</b> means it's in that office's mailbox (filed is not the same as read); <b>Replied</b> means their answer was found and recorded.</p>
+    <form id="deskForm" novalidate>
+      <label for="deskBody">Your question</label>
+      <textarea id="deskBody" maxlength="4000" required></textarea>
+      <label for="deskFind">Send to</label>
+      <input id="deskFind" type="search" placeholder="Find an office, for example QC" autocomplete="off">
+      <div class="row" style="justify-content:flex-start;margin-top:10px">
+        <button type="button" class="quiet" id="deskAll">Select all</button>
+        <button type="button" class="quiet" id="deskNone">Clear</button>
+        <span class="note" id="deskCount" role="status" style="align-self:center">No offices chosen</span>
+      </div>
+      <div class="offices" id="deskOffices"></div>
+      <button type="submit" style="margin-top:14px" class="full">Save and queue question</button>
+    </form>
+    <div class="top" style="margin-top:24px">
+      <h2 style="margin:0">Questions</h2>
+      <div class="row"><label for="deskFilter" class="note" style="margin:0;align-self:center">Show</label><select id="deskFilter"><option value="">All offices</option></select><button type="button" class="quiet" id="deskRefresh">Refresh</button></div>
+    </div>
+    <div id="deskList"><p class="note">No questions yet.</p></div>
+  </section>
   <section class="card"><div class="stats" id="stats"></div></section>
   <section class="card"><h2>Family stories</h2><ul class="list" id="stories"></ul></section>
   <section class="card">
@@ -337,8 +373,83 @@ $('tsForm').addEventListener('submit', async e => {
   $('tsCode').value = '';
   if (error) { acctSay('That code didn’t work. Codes change every 30 seconds: try the newest one.', 'bad'); return; }
   $('tsEnroll').hidden = true; $('tsSecret').textContent = ''; $('tsQr').removeAttribute('src');
-  acctSay('2-step is on.'); await showTwoStep((await sb.auth.getUser()).data.user.id);
+  acctSay('2-step is on.'); await showTwoStep((await sb.auth.getUser()).data.user.id); await loadDesk();
 });
+
+// Founder Desk (founder go 6 Dec 2026, 8:53 pm PT). Founder only, 2-step session only: the database
+// returns nothing to anyone else (migration 0021). Statuses come from the database; this page never
+// pretends a question was delivered or answered.
+let deskOffices = [];
+const STATUS = { saved: 'Saved, waiting to be filed', filed: 'Filed in mailbox', no_channel: 'No channel yet', replied: 'Replied' };
+async function loadDesk() {
+  const { data: offices } = await sb.from('desk_office').select('id, name, platform, channel, note, active').eq('active', true).order('name');
+  deskOffices = offices || [];
+  $('desk').hidden = deskOffices.length === 0;
+  if (!deskOffices.length) return;
+  renderOffices();
+  $('deskFilter').innerHTML = '<option value="">All offices</option>' + deskOffices.map(o => `<option value="${o.id}">${esc(o.name)}</option>`).join('');
+  await renderDeskList();
+}
+function renderOffices() {
+  const q = $('deskFind').value.trim().toLowerCase();
+  const chosen = new Set([...document.querySelectorAll('#deskOffices input:checked')].map(i => i.value));
+  const groups = [['mailbox_to_claude', 'Claude offices (mailbox)'], ['mailbox_to_chatgpt', 'ChatGPT offices (mailbox)'], ['none', 'No channel from here yet']];
+  $('deskOffices').innerHTML = groups.map(([ch, title]) => {
+    const list = deskOffices.filter(o => o.channel === ch && (!q || o.name.toLowerCase().includes(q)));
+    if (!list.length) return '';
+    return `<fieldset><legend>${esc(title)}</legend>` + list.map(o =>
+      `<label><input type="checkbox" value="${o.id}"${chosen.has(o.id) ? ' checked' : ''}> ${esc(o.name)}${o.note ? `<span class="note">${esc(o.note)}</span>` : ''}</label>`).join('') + '</fieldset>';
+  }).join('') || '<p class="note">No office matches.</p>';
+  countChosen();
+}
+function countChosen() {
+  const n = document.querySelectorAll('#deskOffices input:checked').length;
+  $('deskCount').textContent = n ? `${n} office${n === 1 ? '' : 's'} chosen` : 'No offices chosen';
+}
+$('deskOffices').addEventListener('change', countChosen);
+$('deskFind').addEventListener('input', renderOffices);
+$('deskAll').addEventListener('click', () => { document.querySelectorAll('#deskOffices input').forEach(i => i.checked = true); countChosen(); });
+$('deskNone').addEventListener('click', () => { document.querySelectorAll('#deskOffices input').forEach(i => i.checked = false); countChosen(); });
+$('deskRefresh').addEventListener('click', renderDeskList);
+$('deskFilter').addEventListener('change', renderDeskList);
+$('deskForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const body = $('deskBody').value.trim();
+  const ids = [...document.querySelectorAll('#deskOffices input:checked')].map(i => i.value);
+  if (!body) { acctSay('Please type your question first.', 'bad'); $('deskBody').focus(); return; }
+  if (!ids.length) { acctSay('Please choose at least one office.', 'bad'); $('deskFind').focus(); return; }
+  const btn = e.submitter; if (btn) btn.disabled = true;
+  const { data, error } = await sb.rpc('desk_send', { p_body: body, p_offices: ids });
+  if (btn) btn.disabled = false;
+  if (error) { acctSay('That didn’t save. Nothing was sent. Please try again; if it keeps failing, unlock 2-step above first.', 'bad'); return; }
+  $('deskBody').value = ''; document.querySelectorAll('#deskOffices input').forEach(i => i.checked = false); countChosen();
+  acctSay(`Saved as question ${data.ref} for ${data.recipients} office${data.recipients === 1 ? '' : 's'}. It isn’t in any mailbox yet; the status below changes to Filed when it is.`);
+  await renderDeskList();
+});
+async function renderDeskList() {
+  const filter = $('deskFilter').value;
+  const [{ data: msgs }, { data: recs }, { data: reps }] = await Promise.all([
+    sb.from('desk_message').select('id, ref, body, created_at').order('created_at', { ascending: false }).limit(50),
+    sb.from('desk_recipient').select('message_id, office_id, status, filed_ref, filed_at'),
+    sb.from('desk_reply').select('message_id, office_id, body, source_ref, recorded_at').order('recorded_at'),
+  ]);
+  const name = id => deskOffices.find(o => o.id === id)?.name || 'Office';
+  const list = (msgs || []).filter(m => !filter || (recs || []).some(r => r.message_id === m.id && r.office_id === filter));
+  $('deskList').innerHTML = list.map(m => {
+    const rs = (recs || []).filter(r => r.message_id === m.id && (!filter || r.office_id === filter));
+    const ps = (reps || []).filter(r => r.message_id === m.id && (!filter || r.office_id === filter));
+    const when = new Date(m.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+    return `<article class="thread"><div class="note">Question ${esc(m.ref)} · ${esc(when)}</div><p class="q">${esc(m.body)}</p>
+      <div class="chips">${rs.map(r => `<span class="chip ${esc(r.status)}">${esc(name(r.office_id))}: ${esc(STATUS[r.status] || r.status)}${r.filed_ref ? ` (${esc(r.filed_ref)})` : ''}</span>`).join('')}</div>
+      ${rs.some(r => r.status === 'no_channel') ? `<p class="note">Some offices have no channel from here yet. <button type="button" class="linkish" data-copy="${esc(m.ref)}">Copy the question</button> to paste it to them yourself.</p>` : ''}
+      ${ps.map(p => `<div class="reply"><b>${esc(name(p.office_id))}</b> <span class="note">(${esc(p.source_ref)})</span>\n${esc(p.body)}</div>`).join('')}
+    </article>`;
+  }).join('') || '<p class="note">No questions yet.</p>';
+  $('deskList').querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    const m = list.find(x => x.ref === b.dataset.copy);
+    try { await navigator.clipboard.writeText(`Founder Desk question ${m.ref}:\n\n${m.body}`); b.textContent = 'Copied'; } catch { b.textContent = 'Select and copy the text above'; }
+  }));
+}
 
 let people = [];
 async function showAccount() {
@@ -367,6 +478,7 @@ async function showAccount() {
   if (!a) $('stories').insertAdjacentHTML('beforebegin', '<p class="msg bad">Your account isn’t linked to the test family yet. Use Talk to a person below.</p>');
   renderPeople();
   await showTwoStep(user.id);
+  await loadDesk();
 }
 function renderPeople() {
   const q = $('find').value.trim().toLowerCase();
