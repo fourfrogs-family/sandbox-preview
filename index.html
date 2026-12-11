@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Four Frogs tester sign-in</title>
+<link rel="icon" id="ff-ico-svg" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" id="ff-ico-ico" href="favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" id="ff-ico-apple" href="apple-touch-icon.png">
 <link rel="stylesheet" href="/fonts/fonts.css">
 <style>@font-face{font-family:"Grandstander";font-style:normal;font-weight:700;font-display:swap;src:url("/grandstander-latin-700-normal.woff2") format("woff2")}</style>
 <style>
@@ -467,8 +470,13 @@ const LINKS = [
 const BTN_EP = 'https://script.google.com/macros/s/AKfycbwFD29exRQ9k-Oqk-W1jYpea9bSLcPtEfwSwzsEL4YVQOd0YQrM9ILty4FtaCMsmJcw/exec';
 const VIEWS = ['desk','decisions','links','buttons','family','account'];
 let isAdmin = false;
+// Tab icon: Halley's gold flower while she is signed in as admin, the frog otherwise (founder, 11 Dec 2026).
+function setTabIcon(admin) {
+  const p = admin ? 'admin-' : '';
+  [['ff-ico-svg', 'favicon.svg'], ['ff-ico-ico', 'favicon.ico'], ['ff-ico-apple', 'apple-touch-icon.png']].forEach(([id, f]) => { const el = document.getElementById(id); if (el) el.setAttribute('href', p + f); });
+}
 function setAdmin(on) {
-  isAdmin = on; document.body.classList.toggle('admin', on);
+  isAdmin = on; document.body.classList.toggle('admin', on); setTabIcon(on);
   if (!on) { document.querySelectorAll('[data-view]').forEach(el => el.classList.remove('on')); return; }
   $('aLinks').innerHTML = LINKS.map(([g, ls]) => `<div><h3>${esc(g)}</h3>${ls.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)} ↗</a>`).join('')}</div>`).join('');
   let v = ''; try { v = sessionStorage.getItem('fff-admin-view') || ''; } catch {}
