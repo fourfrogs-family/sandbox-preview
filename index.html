@@ -119,50 +119,18 @@ body.admin .band button:not(.quiet):not(.linkish):not(.pill){color:#f8f5ee}body.
 
 <main class="wrap" id="signin">
   <h1>Sign in</h1>
-  <p>We'll email you a 6-digit code. You can add a password later if you like.</p>
+  <p>Sign in with your email and password.</p>
   <section class="card" id="stepEmail">
-    <form id="emailForm" novalidate>
+    <form id="pwForm" novalidate>
       <label for="email">Your email</label>
-      <input id="email" type="email" autocomplete="email" inputmode="email" required>
+      <input id="email" type="email" autocomplete="username" inputmode="email" required>
+      <label for="pw">Password</label>
+      <div class="pwrow"><input id="pw" type="password" autocomplete="current-password"><button type="button" class="quiet show" data-for="pw" aria-pressed="false">Show</button></div>
       <div class="check"><input id="stay" type="checkbox"><label for="stay" style="margin:0">Stay signed in on this device</label></div>
       <p class="note">Leave this unticked on a shared or public computer.</p>
-      <button class="full" type="submit">Email me a code</button>
+      <button class="full" type="submit" style="margin-top:12px">Sign in</button>
     </form>
-    <details id="pwBox" style="margin-top:16px">
-      <summary class="linkish">Use my password instead</summary>
-      <form id="pwForm" novalidate>
-        <label for="pw">Password</label>
-        <div class="pwrow"><input id="pw" type="password" autocomplete="current-password"><button type="button" class="quiet show" data-for="pw" aria-pressed="false">Show</button></div>
-        <button class="full" type="submit" style="margin-top:12px">Sign in with password</button>
-        <p style="margin:12px 0 0"><button type="button" class="linkish" id="forgot">Forgot your password?</button></p>
-      </form>
-    </details>
     <p class="note" style="margin-top:14px">By signing in you agree to the <a href="notice.html">tester notice</a>.</p>
-  </section>
-  <section class="card" id="stepCode" hidden>
-    <form id="codeForm" novalidate>
-      <p id="sentTo"></p>
-      <label for="code">6-digit code</label>
-      <input id="code" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
-      <button class="full" type="submit" style="margin-top:16px">Sign in</button>
-    </form>
-    <div class="row" style="margin-top:14px"><button class="quiet" id="resend">Send a new code</button><button class="quiet" id="back">Use a different email</button></div>
-  </section>
-  <section class="card" id="stepNewPw" hidden>
-    <form id="newPwForm" novalidate>
-      <h2>Choose a new password</h2>
-      <label for="newPw1">New password (at least 10 characters)</label>
-      <div class="pwrow"><input id="newPw1" type="password" autocomplete="new-password" minlength="10"><button type="button" class="quiet show" data-for="newPw1" aria-pressed="false">Show</button></div>
-      <button class="full" type="submit" style="margin-top:12px">Save my new password</button>
-    </form>
-  </section>
-  <section class="card" id="stepFamilyCode">
-    <form id="famForm" novalidate>
-      <label for="famCode" style="margin-top:0">Have a family or invitation code?</label>
-      <input id="famCode" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EF23">
-      <button class="full quiet" type="submit" style="margin-top:12px">Use this code</button>
-    </form>
-    <p class="note" style="margin-top:10px">A code helps you find your family's archive. You'll still sign in with your email.</p>
   </section>
   <p class="msg" id="msg" role="status" hidden></p>
 </main>
@@ -241,8 +209,8 @@ body.admin .band button:not(.quiet):not(.linkish):not(.pill){color:#f8f5ee}body.
     </form>
   </section>
   <section class="card" id="addPw" data-view="account">
-    <h2>Add a password (optional)</h2>
-    <p class="note">Email codes keep working. A password is handy with a password manager.</p>
+    <h2>Change your password</h2>
+    <p class="note">Your password is the only way to sign in for now. A password manager helps.</p>
     <form id="addPwForm" novalidate>
       <label for="addPw1">Password (at least 10 characters)</label>
       <div class="pwrow"><input id="addPw1" type="password" autocomplete="new-password" minlength="10"><button type="button" class="quiet show" data-for="addPw1" aria-pressed="false">Show</button></div>
@@ -284,7 +252,6 @@ function makeClient(stay) {
 function say(text, kind) { const m = $('msg'); m.textContent = text; m.className = 'msg ' + (kind || 'ok'); m.hidden = !text; }
 
 let email = '';
-const FN_START = SB_URL + '/functions/v1/invitation-start';
 const ss = safeStore(sessionStorage);
 const getPending = () => { try { return ss?.getItem('fff-pending-code') || ''; } catch { return ''; } };
 const setPending = v => { try { v ? ss?.setItem('fff-pending-code', v) : ss?.removeItem('fff-pending-code'); } catch {} };
@@ -301,35 +268,6 @@ function readEmail() {
   sb = makeClient(STAY); watchRecovery();
   return true;
 }
-async function sendCode() {
-  // Same answer whether or not the email is invited, so the page never reveals who is on the list.
-  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
-  if (error && /rate|too many|seconds/i.test(error.message)) { say('Please wait a minute before asking for another code.', 'bad'); return false; }
-  return true;
-}
-$('emailForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  if (!readEmail()) return;
-  say('Sending…');
-  const pending = getPending();
-  if (pending) {
-    // An invitation code lets a new relative get a sign-in account. Same answer whatever the code is.
-    try { await fetch(FN_START, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY }, body: JSON.stringify({ code: pending, email }) }); } catch {}
-  }
-  if (!(await sendCode())) return;
-  say('');
-  $('sentTo').textContent = `If ${email} is on the tester list, a code is on its way. It works for 10 minutes. Check your spam folder too.`;
-  $('stepEmail').hidden = true; $('stepCode').hidden = false; $('code').focus();
-});
-$('codeForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const token = $('code').value.replace(/\D/g, '');
-  if (token.length !== 6) { say('The code has 6 numbers.', 'bad'); return; }
-  say('Checking…');
-  const { error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
-  if (error) { say('That code didn’t work. It may have expired: ask for a new one.', 'bad'); return; }
-  say(''); await showAccount();
-});
 $('pwForm').addEventListener('submit', async e => {
   e.preventDefault();
   if (!readEmail()) return;
@@ -338,23 +276,8 @@ $('pwForm').addEventListener('submit', async e => {
   say('Checking…');
   const { error } = await sb.auth.signInWithPassword({ email, password });
   $('pw').value = '';
-  if (error) { say('That email and password didn’t match. You can use an email code instead.', 'bad'); return; }
+  if (error) { say('That email and password didn’t match.', 'bad'); return; }
   say(''); await showAccount();
-});
-$('forgot').addEventListener('click', async () => {
-  if (!readEmail()) return;
-  await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-  say(`If ${email} has an account, we've emailed a link to choose a new password. It works once.`);
-});
-$('newPwForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const password = $('newPw1').value;
-  if (password.length < 10) { say('Please use at least 10 characters.', 'bad'); return; }
-  const { error } = await sb.auth.updateUser({ password });
-  $('newPw1').value = '';
-  if (error) { say('That didn’t save. The link may have expired: ask for a new one.', 'bad'); return; }
-  $('stepNewPw').hidden = true; say(''); await showAccount();
-  acctSay('Your new password is saved.');
 });
 $('addPwForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -362,25 +285,14 @@ $('addPwForm').addEventListener('submit', async e => {
   if (password.length < 10) { acctSay('Please use at least 10 characters.', 'bad'); return; }
   const { error } = await sb.auth.updateUser({ password });
   $('addPw1').value = '';
-  acctSay(error ? 'That didn’t save. Please try again, or use Talk to a person.' : 'Password saved. Email codes still work too.', error ? 'bad' : 'ok');
-});
-$('famForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const code = normCode($('famCode').value);
-  if (code.length !== 8) { say('Codes have 8 letters and numbers, like ABCD-EF23.', 'bad'); return; }
-  setPending(code); $('famCode').value = '';
-  const { data: { session } } = await sb.auth.getSession();
-  if (session) { await showAccount(); return; }
-  say('Thanks. Now type your email above and we’ll send you a sign-in code.');
-  $('email').focus();
+  acctSay(error ? 'That didn’t save. Please try again, or use Talk to a person.' : 'Password saved.', error ? 'bad' : 'ok');
 });
 function acctSay(text, kind) { const m = $('acctMsg'); m.textContent = text; m.className = 'msg ' + (kind || 'ok'); m.hidden = !text; }
 function watchRecovery() {
   sb.auth.onAuthStateChange(event => {
     if (event === 'PASSWORD_RECOVERY') {
-      $('account').hidden = true; $('signin').hidden = false;
-      ['stepEmail', 'stepCode', 'stepFamilyCode'].forEach(id => $(id).hidden = true);
-      $('stepNewPw').hidden = false; $('newPw1').focus();
+      // Password reset links are switched off (founder, 10 Dec 2026): never open a session from one.
+      sb.auth.signOut({ scope: 'local' }).then(() => location.replace(location.pathname));
     }
   });
 }
@@ -415,8 +327,6 @@ async function useCode(code) {
   acctSay('That code didn’t open anything for this account. Check the code, or ask the person who gave it to you.', 'bad');
   return false;
 }
-$('resend').addEventListener('click', async () => { if (await sendCode()) say('If you’re on the list, a new code is on its way.'); });
-$('back').addEventListener('click', () => { $('stepCode').hidden = true; $('stepEmail').hidden = false; say(''); $('email').focus(); });
 $('signout').addEventListener('click', async () => {
   await sb.auth.signOut({ scope: 'local' });
   // Shared-device safety (sign-in trip test, 10 Dec 2026): reload so no family data stays in the page after sign-out.
