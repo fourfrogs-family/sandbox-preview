@@ -114,7 +114,7 @@ body.admin .band button:not(.quiet):not(.linkish):not(.pill){color:#f8f5ee}body.
 <div class="banner">Test version. Everyone you'll see is a made-up family.</div>
 <header class="band"><div class="in"><a class="brand" href="https://fourfrogs.family/" target="_blank" rel="noopener"><svg width="32" height="31" viewBox="0 0 64 62" aria-hidden="true"><ellipse cx="32" cy="40" rx="26" ry="19" fill="#cad942"/><ellipse cx="17" cy="57" rx="8" ry="4" fill="#a9b636"/><ellipse cx="47" cy="57" rx="8" ry="4" fill="#a9b636"/><circle cx="18" cy="20" r="11" fill="#cad942"/><circle cx="46" cy="20" r="11" fill="#cad942"/><circle cx="18" cy="19" r="5" fill="#f1e7cf"/><circle cx="46" cy="19" r="5" fill="#f1e7cf"/><circle cx="18" cy="19" r="2.4" fill="#2a1a2c"/><circle cx="46" cy="19" r="2.4" fill="#2a1a2c"/><path d="M22 42 Q32 50 42 42" stroke="#2a1a2c" stroke-width="3" fill="none" stroke-linecap="round"/></svg><span>Four Frogs Family</span></a><button type="button" id="bigger" aria-pressed="false" aria-label="Bigger text">A+</button><span class="who" id="aWho" aria-hidden="true">HG</span></div></header>
 <nav class="pills" aria-label="Admin"><div class="in" id="pills">
-<button type="button" class="pill" data-go="desk">Desk</button><button type="button" class="pill" data-go="decisions">Decisions</button><button type="button" class="pill" data-go="links">Links</button><button type="button" class="pill" data-go="buttons">Buttons</button><button type="button" class="pill" data-go="family">Test family</button><button type="button" class="pill" data-go="account">Account</button>
+<button type="button" class="pill" data-go="desk">Desk</button><button type="button" class="pill" data-go="decisions">Decisions</button><button type="button" class="pill" data-go="links">Links</button><button type="button" class="pill" data-go="buttons">Buttons</button><button type="button" class="pill" data-go="staff">Staff</button><button type="button" class="pill" data-go="family">Test family</button><button type="button" class="pill" data-go="account">Account</button>
 </div></nav>
 
 <main class="wrap" id="signin">
@@ -183,6 +183,7 @@ body.admin .band button:not(.quiet):not(.linkish):not(.pill){color:#f8f5ee}body.
   <section class="card adminonly" data-view="decisions"><h2 class="sr">Decisions</h2><div class="row" style="justify-content:flex-start"><a class="btn" href="https://claude.ai/artifact/FfgiSf7xRH1UKDTEM9WiCS" target="_blank" rel="noopener">Open decisions ↗</a></div></section>
   <section class="card adminonly" data-view="links"><h2 class="sr">Links</h2><div class="lcols" id="aLinks"></div></section>
   <section class="card adminonly" data-view="buttons"><h2 class="sr">Site buttons</h2><table class="btab"><tbody id="aBtns"><tr><td>Loading…</td></tr></tbody></table><div class="row" style="justify-content:flex-start;margin-top:14px"><a class="btn" href="https://docs.google.com/spreadsheets/d/1lsKkPibjVvsMmorHdBespOLavyXGfIU6p377CyG_2hA/edit" target="_blank" rel="noopener">Edit in the sheet ↗</a><button type="button" class="quiet" id="aBtnsReload">Refresh</button></div></section>
+  <section class="card adminonly" data-view="staff" id="staff" aria-label="Staff"></section>
   <section class="card" data-view="family"><div class="stats" id="stats"></div></section>
   <section class="card" data-view="family"><h2>Family stories</h2><ul class="list" id="stories"></ul></section>
   <section class="card" data-view="family">
@@ -465,7 +466,7 @@ const LINKS = [
  ['Google Workspace', [['Google Admin','https://admin.google.com/'],['Gmail','https://mail.google.com/'],['Drive','https://drive.google.com/']]],
  ['Claude', [['Claude','https://claude.ai/'],['Projects','https://claude.ai/projects'],['Admin (Studio page)','https://claude.ai/artifact/FfgiSf7xRH1UKDTEM9WiCS']]]];
 const BTN_EP = 'https://script.google.com/macros/s/AKfycbwFD29exRQ9k-Oqk-W1jYpea9bSLcPtEfwSwzsEL4YVQOd0YQrM9ILty4FtaCMsmJcw/exec';
-const VIEWS = ['desk','decisions','links','buttons','family','account'];
+const VIEWS = ['desk','decisions','links','buttons','staff','family','account'];
 let isAdmin = false;
 function setAdmin(on) {
   isAdmin = on; document.body.classList.toggle('admin', on);
@@ -480,7 +481,15 @@ function go(v, quiet) {
   document.querySelectorAll('.pill').forEach(p => { if (p.dataset.go === v) p.setAttribute('aria-current', 'page'); else p.removeAttribute('aria-current'); });
   try { sessionStorage.setItem('fff-admin-view', v); } catch {}
   if (v === 'buttons') loadBtns();
+  if (v === 'staff') loadStaff();
   if (!quiet) window.scrollTo(0, 0);
+}
+// Staff workspace: practice-data shell, loaded only once the founder admin check has passed.
+let staffLoaded = false;
+function loadStaff() {
+  if (staffLoaded || !isAdmin) return; staffLoaded = true;
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'staff.css'; document.head.append(l);
+  const s = document.createElement('script'); s.src = 'staff.js'; s.onerror = () => { staffLoaded = false; $('staff').textContent = 'Couldn’t load. Try again.'; }; document.body.append(s);
 }
 $('pills').addEventListener('click', e => { const b = e.target.closest('.pill'); if (b) go(b.dataset.go); });
 window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIEWS.includes(v)) go(v); });
