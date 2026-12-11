@@ -419,8 +419,9 @@ $('resend').addEventListener('click', async () => { if (await sendCode()) say('I
 $('back').addEventListener('click', () => { $('stepCode').hidden = true; $('stepEmail').hidden = false; say(''); $('email').focus(); });
 $('signout').addEventListener('click', async () => {
   await sb.auth.signOut({ scope: 'local' });
-  setAdmin(false); $('account').hidden = true; $('signin').hidden = false; $('stepCode').hidden = true; $('stepEmail').hidden = false; $('stepFamilyCode').hidden = false; $('stepNewPw').hidden = true; acctSay('');
-  say('You’re signed out.'); window.scrollTo(0, 0);
+  // Shared-device safety (sign-in trip test, 10 Dec 2026): reload so no family data stays in the page after sign-out.
+  try { sessionStorage.setItem('fff-signed-out', '1'); } catch {}
+  location.replace(location.pathname);
 });
 $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText($('addr').textContent); $('copied').textContent = 'Copied.'; }
@@ -631,6 +632,9 @@ function renderPeople() {
 $('find').addEventListener('input', renderPeople);
 
 sb.auth.getSession().then(({ data }) => { if (data.session) showAccount(); });
+try { if (sessionStorage.getItem('fff-signed-out')) { sessionStorage.removeItem('fff-signed-out'); say('You’re signed out.'); } } catch {}
+// A page restored from the back/forward cache may still hold an earlier signed-in view: load it fresh instead.
+window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 }
 </script>
 </body>
