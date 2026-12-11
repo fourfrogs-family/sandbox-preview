@@ -1,0 +1,66 @@
+/* Staff workspace (Gem Design B0–B9 v5, rebuilt in brand 11 Dec 2026). Founder admin only, practice data.
+   Compact density (Halley 7 Dec). Tokens: Design Bible ch 02. Text >= 15px. Status = word + shape, never colour alone. */
+body.admin #account:has([data-view=staff].on){max-width:1180px}
+#staff{--plum:#351f38;--deep:#4a2f4e;--lav:#8a6a8d;--lime:#cad942;--green:#688243;--cream:#f8f5ee;--rib:#f1e7cf;--fink:#2a1a2c;--muted:light-dark(#4a4250,#e9dcea);font-size:16px;line-height:1.45;padding:14px}
+#staff h2{font:700 21px/1.2 "Playfair Display",Georgia,serif;margin:0}
+#staff h3{font:700 17px/1.25 Inter,system-ui,sans-serif;margin:0 0 6px}
+#staff .st-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px}
+#staff .st-areas{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;padding:0;list-style:none}
+#staff .st-areas button{min-height:44px;padding:0 14px;border-radius:99px;border:1.5px solid #d9cfc0;background:var(--card);color:var(--ink);font:600 15px Inter,sans-serif}
+#staff .st-areas button[aria-current=page]{background:var(--plum);border-color:var(--plum);color:#fff}
+#staff .st-areas .n{font-weight:700;margin-left:6px}
+#staff .later{font-weight:400;font-style:italic;margin-left:6px}
+#staff .grid{align-items:start;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
+#staff .box{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
+#staff .box.wide{grid-column:1/-1}
+@media (min-width:1000px){#staff .box.two{grid-column:span 2}}
+#staff .muted{color:var(--muted);font-size:15px}
+#staff table{width:100%;border-collapse:collapse;font-size:15px}
+#staff th{text-align:left;font-weight:700;color:var(--muted);padding:6px 8px 6px 0;border-bottom:1.5px solid var(--line)}
+#staff td{padding:6px 8px 6px 0;border-bottom:1px solid var(--line);vertical-align:middle}
+#staff tr:last-child td{border-bottom:0}
+#staff .tw{overflow-x:auto}
+#staff button,#staff .btn{min-height:44px;padding:0 14px;border-radius:10px;font:700 15px Inter,sans-serif;border:2px solid var(--pond);background:var(--pond);color:light-dark(#f8f5ee,#2a1a2c);cursor:pointer}
+#staff button.q{background:transparent;color:var(--pond)}
+#staff button.stop{background:var(--plum);border-color:var(--lime);color:#fff;box-shadow:inset 0 0 0 2px var(--plum)}
+#staff button[disabled]{opacity:.55;cursor:not-allowed}
+#staff .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#staff label{font-weight:700;font-size:15px;margin:8px 0 4px;display:block}
+#staff input[type=text],#staff input[type=search],#staff select{min-height:44px;font-size:16px;padding:0 10px;border:2px solid var(--lav);border-radius:10px;width:100%;background:var(--card);color:var(--ink)}
+#staff fieldset{border:0;margin:6px 0;padding:0}
+#staff legend{font-weight:700;font-size:15px;padding:0;margin-bottom:2px}
+#staff .opt{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600;margin:0}
+#staff .opt input{width:22px;height:22px;accent-color:var(--plum);flex:none}
+#staff .row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:0 10px}
+/* status chip: word + shape + fill */
+#staff .s{display:inline-flex;align-items:center;gap:5px;font-size:15px;font-weight:700;padding:1px 9px;border-radius:99px;border:1.5px solid var(--lav);white-space:nowrap;color:var(--ink);background:var(--card)}
+#staff .s::before{content:"";width:9px;height:9px;flex:none;border:2px solid currentColor;border-radius:50%}
+#staff .s.hi{background:var(--plum);border-color:var(--plum);color:#fff}
+#staff .s.hi::before{border-radius:0;transform:rotate(45deg);background:var(--lime);border-color:var(--lime)}
+#staff .s.att{background:var(--lime);border-color:var(--lime);color:var(--fink)}
+#staff .s.att::before{border-radius:0;background:currentColor}
+#staff .s.ok::before{background:currentColor}
+#staff .s.unk{border-style:dashed}
+#staff .s.unk::before{content:"?";border:0;width:auto;height:auto;font-weight:700}
+#staff .s.off::before{border-radius:0}
+#staff .pd{display:inline-block;font-size:15px;font-weight:600;padding:0 8px;border-radius:6px;background:var(--rib);color:var(--fink)}
+#staff .kill{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+#staff .kill .state{font-size:18px;font-weight:700}
+#staff .scope{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--plum);color:#fff;border-radius:10px;padding:6px 10px;margin-bottom:8px;font-weight:600}
+#staff .scope button{border-color:var(--lime);background:transparent;color:#fff;margin-left:auto}
+#staff .scope button:focus-visible{outline-color:var(--lime)}
+#staff .steps{list-style:none;padding:0;margin:0;display:grid;gap:4px}
+#staff .steps li{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;min-height:36px}
+#staff .msgl{min-height:0;margin:0 0 8px;font-weight:600}
+#staff .msgl:empty{display:none}
+#staff [tabindex="-1"]:focus{outline:none}
+#staff :focus-visible{outline:3px solid var(--pond);outline-offset:2px}
+#staff .kv th{font-weight:600;color:var(--ink);border-bottom:1px solid var(--line);width:55%}
+#staff .kv tr:last-child th{border-bottom:0}
+#staff button.item{text-align:left;padding:4px 10px;line-height:1.3;width:100%;justify-content:flex-start;display:flex;align-items:center}
+@media (max-width:560px){#staff{padding:10px}
+#staff table:not(.kv) thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#staff table:not(.kv),#staff table:not(.kv) tbody,#staff table:not(.kv) tr,#staff table:not(.kv) td{display:block}
+#staff table:not(.kv) tr{padding:6px 0;border-bottom:1px solid var(--line)}#staff table:not(.kv) tr:last-child{border-bottom:0}
+#staff table:not(.kv) td{border:0;padding:2px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#staff table:not(.kv) td[data-l]::before{content:attr(data-l);font-weight:600;color:var(--muted);min-width:7.5em}}
