@@ -29,7 +29,7 @@ input,select,textarea{min-height:44px;border:2px solid var(--lav);border-radius:
 textarea{padding:8px 10px;min-height:80px;width:100%}
 :focus-visible{outline:3px solid var(--pond);outline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.skip{position:absolute;left:8px;top:-60px;z-index:20;background:var(--lime);color:#2a1a2c;padding:10px 14px;border-radius:8px;font-weight:700}
+.skip{position:absolute;left:8px;top:-60px;z-index:20;background:var(--lime);color:#2a1a2c;padding:0 14px;min-height:44px;display:inline-flex;align-items:center;border-radius:8px;font-weight:700}
 .skip:focus{top:6px}
 /* top bar (only sticky element on narrow screens) */
 .top{position:sticky;top:0;z-index:5;background:var(--plum);color:#f8f5ee;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:4px 12px;min-height:52px}
@@ -71,7 +71,7 @@ th{text-align:left;font-weight:600;color:var(--mut);padding:5px 8px 5px 0;border
 td{padding:4px 8px 4px 0;border-bottom:1px solid var(--line);vertical-align:middle}
 tr:last-child td{border-bottom:0}
 table.kv thead{display:none}table.kv td:first-child{font-weight:600;width:42%}
-.scroll{overflow-x:auto}
+.scroll{overflow-x:auto;position:relative}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .filters{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px;align-items:center}
 .filters button{font-size:15px}
@@ -280,7 +280,7 @@ const NAV = () => [
 const allowed = k => !PREVIEW || ROLES[PREVIEW].includes(k);
 function rail(cur){const open=$('rail').classList.contains('open');const lab=(NAV().flatMap(g=>g[1]).find(i=>i[0]===cur)||[0,'Not available'])[1];const due=pending().length+moving().length;
  $('rail').innerHTML=`<button type="button" class="q" id="menuBtn" aria-expanded="${open}" aria-controls="rail"><span>Menu · ${esc(lab)}</span><span>${due} waiting</span></button>`+NAV().map(([g,items])=>{const it=items.filter(i=>allowed(i[0]));if(!it.length)return'';return (g?`<h3>${esc(g)}</h3>`:'')+it.map(([k,l,n,later])=>`<a href="#${k}"${k===cur?' aria-current="page"':''}><span>${esc(l)}</span>${n?`<span class="n" aria-label="${n} waiting">${n}</span>`:''}${later?'<span class="later">later</span>':''}</a>`).join('')}).join('');}
-const head = (t, extra='', live=false) => `<div class="head"><h1>${esc(t)}</h1>${live?'<span class="pd live">Live data</span>':'<span class="pd">Practice data</span>'}<span class="sp"></span>${extra}</div><p class="msg" id="msg" role="status"></p>`;
+const head = (t, extra='', live=false) => `<div class="head"><h1>${esc(t)}</h1>${live==='mixed'?'<span class="pd">Practice data, with live parts marked</span>':live?'<span class="pd live">Live data</span>':'<span class="pd">Practice data</span>'}<span class="sp"></span>${extra}</div><p class="msg" id="msg" role="status"></p>`;
 
 // ---------- Home ----------
 const DEF=['needs','users','held','checks','ai','review','mail','changed','deliv'];
@@ -460,7 +460,7 @@ function hideDlg(){
 
 // ---------- Content & site ----------
 function content(){
-  return head('Content & site')+`<div class="grid">`+box('Site buttons <span class="pd live">Live data</span>',LIVEBTNS==null?'<p class="mut" style="margin:0">Loading…</p>':LIVEBTNS==='err'?`<p class="mut" style="margin:0">${chip('Couldn’t reach the buttons sheet','unk')}</p>`:tbl(['Button','Goes to','State'],LIVEBTNS.map(b=>[esc(b[0]),esc(b[1]),chip(b[2],b[3])])),'w')+
+  return head('Content & site','','mixed')+`<div class="grid">`+box('Site buttons <span class="pd live">Live data</span>',LIVEBTNS==null?'<p class="mut" style="margin:0">Loading…</p>':LIVEBTNS==='err'?`<p class="mut" style="margin:0">${chip('Couldn’t reach the buttons sheet','unk')}</p>`:tbl(['Button','Goes to','State'],LIVEBTNS.map(b=>[esc(b[0]),esc(b[1]),chip(b[2],b[3])])),'w')+
   box('Help answers and resources',tbl(['Title','Kind','State','Reviewer'],HELP.map(h=>[esc(h[0]),esc(h[1]),chip(h[2],h[3]),esc(h[4])])))+
   box('Addresses',tbl(['Address','Old addresses','Links','State'],[['/your-family/','/join/ → here','All working','Live'],['/examples/','—','1 broken link','Needs fix'],['/sandbox-preview/','—','All working','Live']].map(a=>[esc(a[0]),esc(a[1]),a[2].includes('broken')?chip(a[2],'att'):esc(a[2]),chip(a[3],a[3]==='Live'?'ok':'att')])))+
   box('Changes on the page',tbl(['Change','Where','State'],[['Footer link text','Every page',chip('Preview','att')],['Person: birth year','Test family',chip('Draft','off')]]))+
@@ -545,6 +545,7 @@ function render(){
   $('alerts').textContent=`${crit()} critical`;
   $('main').innerHTML=allowed(cur)?VIEWS[cur]():head('Not available')+box('No access',`<p style="margin:0">${esc(PREVIEW)} can’t open this area.</p>`,'w');
   rail(cur);
+  $('main').querySelectorAll('.scroll').forEach(d=>{if(d.scrollWidth>d.clientWidth+1){const h=d.closest('section')?.getAttribute('aria-label')||'Table';d.tabIndex=0;d.setAttribute('role','region');d.setAttribute('aria-label',h+' (scrolls sideways)');}});
   if(lastMsg&&$('msg')){$('msg').textContent=lastMsg;}
 }
 function go(){$('rail').classList.remove('open');const h=location.hash.slice(1);cur=VIEWS[h]?h:'home';render();}
