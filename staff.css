@@ -1,12 +1,13 @@
 /* Staff workspace (Gem Design B0–B9 v5, rebuilt in brand 11 Dec 2026). Founder admin only, practice data.
    Compact density (Halley 7 Dec). Tokens: Design Bible ch 02. Text >= 15px. Status = word + shape, never colour alone. */
 body.admin #account:has([data-view=staff].on){max-width:1180px}
-#staff{--plum:#351f38;--deep:#4a2f4e;--lav:#8a6a8d;--lime:#cad942;--green:#688243;--cream:#f8f5ee;--rib:#f1e7cf;--fink:#2a1a2c;--muted:light-dark(#4a4250,#e9dcea);font-size:16px;line-height:1.45;padding:14px}
-#staff h2{font:700 21px/1.2 "Playfair Display",Georgia,serif;margin:0}
+#staff{--plum:#351f38;--deep:#4a2f4e;--lav:#8a6a8d;--lime:#cad942;--green:#688243;--cream:#f8f5ee;--rib:#f1e7cf;--fink:#2a1a2c;--muted:light-dark(#4a4250,#e9dcea);font-size:16px;line-height:1.45;padding:0;background:none;border:0}
+#staff h2{font:700 19px/1.2 "Playfair Display",Georgia,serif;margin:0}
 #staff h3{font:700 17px/1.25 Inter,system-ui,sans-serif;margin:0 0 6px}
-#staff .st-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px}
-#staff .st-areas{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;padding:0;list-style:none}
-#staff .st-areas button{min-height:44px;padding:0 14px;border-radius:99px;border:1.5px solid #d9cfc0;background:var(--card);color:var(--ink);font:600 15px Inter,sans-serif}
+#staff .st-head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-bottom:6px}
+#staff .st-areas{display:flex;flex-wrap:wrap;gap:2px;margin:0 0 8px;padding:0 0 4px;list-style:none;border-bottom:1.5px solid var(--line)}
+#staff .st-areas button{min-height:44px;padding:0 10px;border-radius:8px;border:0;background:transparent;color:var(--ink);font:600 15px Inter,sans-serif}
+#staff .st-areas button:hover{background:light-dark(#f1e7cf,#4a2f4e)}
 #staff .st-areas button[aria-current=page]{background:var(--plum);border-color:var(--plum);color:#fff}
 #staff .st-areas .n{font-weight:700;margin-left:6px}
 #staff .later{font-weight:400;font-style:italic;margin-left:6px}
@@ -58,9 +59,10 @@ body.admin #account:has([data-view=staff].on){max-width:1180px}
 #staff .kv th{font-weight:600;color:var(--ink);border-bottom:1px solid var(--line);width:55%}
 #staff .kv tr:last-child th{border-bottom:0}
 #staff button.item{text-align:left;padding:4px 10px;line-height:1.3;width:100%;justify-content:flex-start;display:flex;align-items:center}
-@media (max-width:560px){#staff{padding:10px}
+@media (max-width:560px){
 #staff table:not(.kv) thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 #staff table:not(.kv),#staff table:not(.kv) tbody,#staff table:not(.kv) tr,#staff table:not(.kv) td{display:block}
-#staff table:not(.kv) tr{padding:6px 0;border-bottom:1px solid var(--line)}#staff table:not(.kv) tr:last-child{border-bottom:0}
+#staff table:not(.kv) tr{padding:6px 0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:2px 16px}#staff table:not(.kv) tr:last-child{border-bottom:0}
 #staff table:not(.kv) td{border:0;padding:2px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-#staff table:not(.kv) td[data-l]::before{content:attr(data-l);font-weight:600;color:var(--muted);min-width:7.5em}}
+#staff table:not(.kv) td{flex:0 1 auto}#staff table:not(.kv) td:has(>button){flex:1 1 100%}
+#staff table:not(.kv) td[data-l]::before{content:attr(data-l);font-weight:600;color:var(--muted)}}

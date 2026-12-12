@@ -26,7 +26,7 @@ function table(head, rows, hideOnPhone = []) {
   // Below 560px rows stack: each cell carries its column name (CSS shows it).
   return h('div', { cls: 'tw' }, h('table', {},
     h('thead', {}, h('tr', {}, head.map((c, i) => h('th', { scope: 'col', cls: hideOnPhone.includes(i) ? 'hm' : null }, c)))),
-    h('tbody', {}, rows.map(r => h('tr', {}, r.map((c, i) => h('td', { cls: hideOnPhone.includes(i) ? 'hm' : null, 'data-l': head[i] || null }, c)))))));
+    h('tbody', {}, rows.map(r => h('tr', {}, r.map((c, i) => h('td', { cls: hideOnPhone.includes(i) ? 'hm' : null, 'data-l': (c instanceof HTMLButtonElement ? null : head[i]) || null }, c)))))));
 }
 function kv(rows) { // label/value pairs, no header row
   return h('table', { cls: 'kv' }, h('tbody', {}, rows.map(([k, v]) => h('tr', {}, h('th', { scope: 'row' }, k), h('td', {}, v)))));
