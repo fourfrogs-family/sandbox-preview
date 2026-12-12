@@ -49,7 +49,9 @@ textarea{padding:8px 10px;min-height:80px;width:100%}
 /* shell */
 .shell{display:grid;grid-template-columns:214px minmax(0,1fr);max-width:1440px;margin:0 auto}
 nav.rail{position:sticky;top:var(--topH,52px);align-self:start;max-height:calc(100vh - var(--topH,52px));overflow:auto;padding:10px 8px;border-right:1.5px solid var(--line)}
-.rail h3{margin:12px 8px 2px}
+.rail h3{margin:14px 6px 4px;padding:10px 4px 0;border-top:1.5px solid var(--line);font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#6b4f6e}
+.rail h3+a{margin-top:2px}
+a.chipl{text-decoration:none;display:inline-flex;min-height:44px;align-items:center}a.chipl:hover .chip,a.chipl:focus-visible .chip{outline:2px solid var(--plum);outline-offset:1px}
 #menuBtn{display:none}
 .rail a{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:0 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
 .rail a:hover{background:var(--rib)}
@@ -289,6 +291,44 @@ function rail(cur){const open=$('rail').classList.contains('open');const lab=(NA
  $('rail').innerHTML=`<button type="button" class="q" id="menuBtn" aria-expanded="${open}" aria-controls="rail"><span>Menu · ${esc(lab)}</span><span>${due} waiting</span></button>`+NAV().map(([g,items])=>{const it=items.filter(i=>allowed(i[0]));if(!it.length)return'';return (g?`<h3>${esc(g)}</h3>`:'')+it.map(([k,l,n,later])=>`<a href="#${k}"${k===cur?' aria-current="page"':''}><span>${esc(l)}</span>${n?`<span class="n" aria-label="${n} waiting">${n}</span>`:''}${later?'<span class="later">later</span>':''}</a>`).join('')}).join('');}
 const head = (t, extra='', live=false) => `<div class="head"><h1>${esc(t)}</h1>${live==='mixed'?'<span class="pd">Practice data, with live parts marked</span>':live?'<span class="pd live">Live data</span>':'<span class="pd">Practice data</span>'}<span class="sp"></span>${extra}</div><p class="msg" id="msg" role="status"></p>`;
 
+
+// ---------- Item pages: everything that can be dug into opens here, inside the workspace ----------
+let ITEM={kind:'',key:''};const ACTST={};
+const ilink=(kind,key,label)=>`<a href="#item/${kind}/${encodeURIComponent(key)}">${label}</a>`;
+const HELPTXT={'Lost email and 2-step':'If you lose both your email and your 2-step device, we can still help. We will ask questions only you or your family keeper can answer, and we never change your sign-in over the phone. It can take up to 5 working days.','When someone dies':'You can tell us a member has died. Nothing changes on their pages until a family keeper confirms it. Their archive stays safe and private.','Family history societies':'A short list of free, independent family history societies, with what each one offers.'};
+const ITEMS={
+ help:{area:'content',back:['content','Content & site'],get:k=>HELP[+k],title:h=>h[0],
+   rows:h=>[['Kind',esc(h[1])],['State',chip(ACTST['help/'+HELP.indexOf(h)]||h[2],h[3])],['Reviewer',esc(h[4])],['Version','v2 · practice text'],['Where it shows','Help page, and in the sign-in help link']],
+   more:h=>box('The text as members will read it',`<p style="margin:0;max-width:62ch">${esc(HELPTXT[h[0]]||'No text yet.')}</p>`,'w')+box('History',tbl(['When','Who','What'],[['9 Dec','Support','Draft v1'],['9 Dec','Support','Draft v2 after persona reads'],['10 Dec','Counsel','Asked to review']].map(r=>r.map(esc))),'w'),
+   acts:['Approve for the site','Send back with a note','Ask the reviewer']},
+ review:{area:'decisions',back:['home','Home'],get:k=>REVIEW[+k],title:r=>r[0],
+   rows:r=>[['From',esc(r[1])],['Version',esc(r[2])],['State',chip(ACTST['review/'+REVIEW.indexOf(r)]||'Ready for your review','att')],['Related area',`<a href="#${r[3]}">${esc(r[3][0].toUpperCase()+r[3].slice(1))}</a>`]],
+   more:r=>box('What changed',`<p style="margin:0">Practice summary: ${esc(r[1])} sent ${esc(r[2])} of “${esc(r[0])}”. The real version links here once the work queue is connected.</p>`,'w'),
+   acts:['Approve','Send back with a note']},
+ case:{area:'people',back:['people','People & cases'],get:k=>CASES.find(c=>c[0]===k),title:c=>`${c[0]} · ${c[2]}`,
+   rows:c=>[['Type',esc(c[1])],['Member',c[3].startsWith('M-')?`${esc(c[3])} <span class="mut">(open from People & cases with a reason)</span>`:esc(c[3])],['With',esc(c[4])],['Open for',esc(c[5])],['State',chip(ACTST['case/'+c[0]]||'Open','att')]],
+   more:c=>box('Timeline',tbl(['When','Who','What'],[[c[5]+' ago','Member','Opened the case'],['Soon after',c[4],'Picked it up']].map(r=>r.map(esc))),'w'),
+   acts:['Add a note','Reassign','Close the case']},
+ job:{area:'archives',back:['archives','Archives & data'],get:k=>JOBS[+k],title:j=>j[0],
+   rows:j=>[['State',chip(j[1],j[2])],['Result',esc(j[3])],['Evidence','Practice: saved with the job']],acts:['Run again','Ask Platform about it']},
+ svc:{area:'platform',back:['platform','Platform'],get:k=>CHECKS[+k],title:c=>c.s,
+   rows:c=>[['Now',chip(...c.now)],['Last 7 days',nd(incOf(c,'Last 7 days'))],['Last 30 days',nd(incOf(c,'Last 30 days'))],['Last good check',esc(c.lastOk)],['Source',esc(c.src)]],
+   more:c=>box('Incidents',c.hist.length?tbl(['Opened','Resolved','Lasted','Cause','Recovery check'],c.hist.map(r=>r.map(esc))):'<p class="mut" style="margin:0">No incidents reported by this source.</p>','w'),acts:[]},
+ aud:{area:'audit',back:['audit','Audit log'],get:k=>AUD.find(a=>a.id===k),title:a=>a.what,
+   rows:a=>[['When',esc(a.when)],['Who',esc(a.who)],['Scope',esc(a.scope)],['Before',esc(a.before)],['After',esc(a.after)],['Reason',esc(a.reason)],['Undo',esc(a.rev)],['State',chip(a.state,a.state==='Applied'?'ok':'att')],['Record',esc(a.id)]],acts:[]},
+ wl:{area:'waitlist',back:['waitlist','Waitlist'],get:k=>WL.find(w=>w[0]===k),title:w=>`${w[2]} · ${w[0]}`,
+   rows:w=>[['Signed up',esc(w[1])],['Email',esc(w[3])],['Place',esc(w[4])],['Came from',esc(w[5])],['Invite',chip(w[6],/Accepted/.test(w[6])?'ok':/Not/.test(w[6])?'off':'att')]],
+   more:w=>`<div class="row"><button type="button" data-inv="${w[0]}">${/Not/.test(w[6])?'Invite':'Resend invite'}</button><button type="button" class="q" data-off="${w[0]}">Take off the list</button></div>`,acts:[]},
+ team:{area:'team',back:['team','Team & access'],get:k=>TEAM[+k],title:t=>t[0],
+   rows:t=>[['Role',esc(t[1])],...AREAS.map((a,i)=>[esc(a),esc(t[i+2])]),['2-step',esc(t[9])],['Last used',esc(t[10])]],
+   more:t=>TEAM.indexOf(t)?`<div class="row"><button type="button" class="q" data-team="${TEAM.indexOf(t)}">Edit access</button></div>`:'',acts:[]},
+};
+function itemV(){const I=ITEMS[ITEM.kind],x=I&&I.get(ITEM.key);if(!x)return head('Not found')+box('Not found',`<p style="margin:0"><a href="#${I?I.back[0]:'home'}">Back</a></p>`,'w');
+  return `<p style="margin:0 0 4px"><a href="#${I.back[0]}">← Back to ${esc(I.back[1])}</a></p>`+head(I.title(x))+`<div class="grid">`+box('Details',kv(I.rows(x)),'w')+(I.more?I.more(x):'')+(I.acts.length?box('Actions',`<div class="row">${I.acts.map(a=>`<button type="button"${a===I.acts[0]?'':' class="q"'} data-act="${esc(a)}">${esc(a)}</button>`).join('')}</div><p class="mut" style="margin:6px 0 0">Practice: logged in the audit list; nothing leaves the workspace.</p>`,'w'):'')+`</div>`;}
+function actDlg(a){const I=ITEMS[ITEM.kind],x=I.get(ITEM.key),need=/note|Reassign|Ask/.test(a);
+  dialog(`${a}: ${I.title(x)}`,`<label for="actn">${need?'Note (required)':'Note (optional)'}</label><textarea id="actn"></textarea><p class="msg" id="actm" role="alert"></p>`,`<button type="button" id="dlgOk">${esc(a)}</button>`);
+  $('dlgOk').onclick=()=>{const n=$('actn').value.trim();if(need&&!n){$('actm').textContent='Write a note.';return;}const st={'Approve for the site':'Approved','Approve':'Approved','Send back with a note':'Sent back','Close the case':'Closed','Reassign':'Reassigned','Ask the reviewer':'Question sent','Add a note':'Note added','Run again':'Queued','Ask Platform about it':'Question sent'}[a]||a;ACTST[ITEM.kind+'/'+ITEM.key]=st;audit(`${a}: ${I.title(x)}`,I.back[1],{reason:n||'Founder',state:'Practice: '+st});$('dlg').close();render();say(`${st}. Logged. Practice only.`);};}
+
 // ---------- Home ----------
 const DEF=['needs','users','held','checks','ai','review','mail','changed','deliv'];
 let ORDER = DEF.slice(), HIDDEN = new Set();
@@ -302,11 +342,11 @@ const CARDS = {
    return rows.join('')||'<p class="mut" style="margin:0">Nothing needs you.</p>';}, true],
  users:['Users',()=>{const to={Accounts:'people',Waitlist:'waitlist','Family archives':'archives','Signed in this week':'people'};return kv(WIDGETS.filter(w=>w[0]==='Users').map(w=>[`<a href="#${to[w[1]]||'health'}">${esc(w[1])}</a>`,chip(w[2],w[3])]))+`<div class="row"><a href="#health">Company health</a></div>`;}],
  held:['Held up',()=>tbl(['Blocker','Owner','Waiting'],moving().map(h=>[`<a href="#held">${esc(h.blocker)}</a>`,esc(h.owner),esc(h.since)]))],
- checks:['Checks',()=>tbl(['Service','Now','Incidents, last 7 days'],CHECKS.map(c=>[`<a href="#platform">${esc(c.s)}</a><div class="mut">Good ${esc(c.lastOk)}</div>`,chip(...c.now),nd(incOf(c,'Last 7 days'))]))],
+ checks:['Checks',()=>tbl(['Service','Now','Incidents, last 7 days'],CHECKS.map((c,i)=>[ilink('svc',i,esc(c.s))+`<div class="mut">Good ${esc(c.lastOk)}</div>`,chip(...c.now),nd(incOf(c,'Last 7 days'))]))],
  ai:['AI changes to living people’s records',()=>kv([['Asked for',esc(aiReq)],['In effect',chip('Blocked','blk')],['Last server test','Refused, 2 min ago']])+`<div class="row"><a href="#platform">Open the switch</a></div>`],
- review:['Ready for your review',()=>tbl(['Item','From','Version'],REVIEW.map(r=>[`<a href="#${r[3]}">${esc(r[0])}</a>`,esc(r[1]),esc(r[2])]))],
+ review:['Ready for your review',()=>tbl(['Item','From','Version'],REVIEW.map((r,i)=>[ilink('review',i,esc(r[0])),esc(r[1]),esc(r[2])]))],
  mail:['Mailboxes',()=>tbl(['Mailbox','Last read','Not yet seen','Oldest'],MAIL.map(m=>[esc(m.b),nd(m.read),nd(m.waiting),nd(m.old)]))],
- changed:['Changed since you last looked',()=>tbl(['What','Who','When'],AUD.slice(0,3).map(a=>[`<a href="#audit">${esc(a.what)}</a>`,esc(a.who),esc(a.when)]))],
+ changed:['Changed since you last looked',()=>tbl(['What','Who','When'],AUD.slice(0,3).map(a=>[ilink('aud',a.id,esc(a.what)),esc(a.who),esc(a.when)]))],
  deliv:['Deliverables',()=>tbl(['Deliverable','Next','Moved'],DELIV.map(d=>[`<a href="#deliverables" data-open="${d.id}">${esc(d.t)}</a>`,`${esc(d.next)} <span class="mut">· ${esc(d.nextOwner)}</span>`,esc(d.moved)]))],
 };
 function home(){
@@ -423,7 +463,7 @@ function people(){
   return head('People & cases')+`<div class="grid">`+
   `<form class="box" id="findF" aria-label="Find a member"><h2>Find a member ${chip('Super admin','hi')}</h2><div class="row"><div style="flex:3 1 220px"><label for="fn">Name, email, place, tree code or member ID</label><input id="fn" type="search" class="full"></div><div style="flex:2 1 200px"><label for="frel">Or a relative’s name and birth year</label><input id="frel" class="full" placeholder="e.g. daughter’s name, 1952"></div><div style="flex:1 1 120px"><label for="fc">Case (optional)</label><input id="fc" placeholder="C-1042" class="full"></div></div><div class="row" style="margin-top:6px"><button type="submit">Search</button><span class="mut">Every search is logged</span></div><div id="found"></div></form>`+
   box(`Every member <span class="mut">${MEMBERS.length}</span>`,`<div class="filters" role="group" aria-label="Show">${['All','Living owners','Members','Hidden profiles'].map(t=>`<button type="button" data-mk="${t}" aria-pressed="${memKind===t}">${t}</button>`).join('')}</div>`+tbl(['Member','Kind','Profile','Country','Last active','Open cases',''],MEMBERS.filter(x=>memKind==='All'||(memKind==='Living owners'&&x.kind==='Living owner')||(memKind==='Members'&&x.kind==='Member')||(memKind==='Hidden profiles'&&x.vis==='Hidden')).sort((a,b)=>(b.kind==='Living owner')-(a.kind==='Living owner')).map(x=>[`${esc(x.mask)} <span class="mut">${esc(x.ref)}</span>`,esc(x.kind),chip(x.vis,x.vis==='Hidden'?'off':'ok'),esc(x.loc.split(', ').pop()),esc(x.last),x.cases.length?x.cases.map(esc).join(', '):'None',`<button type="button" class="q" data-openm="${x.ref}">Verify and open<span class="sr"> ${esc(x.mask)}</span></button>`])),'w')+
-  box('Cases',`<div class="filters" role="group" aria-label="Case type">${['All','Support','Trust and safety','Rights request'].map(t=>`<button type="button" data-ct="${t}" aria-pressed="${caseType===t}">${t}</button>`).join('')}</div>`+tbl(['Case','Type','Summary','Member','With','Age'],CASES.filter(r=>caseType==='All'||r[1]===caseType).map(r=>[esc(r[0]),esc(r[1]),esc(r[2]),esc(r[3]),esc(r[4]),esc(r[5])])))+
+  box('Cases',`<div class="filters" role="group" aria-label="Case type">${['All','Support','Trust and safety','Rights request'].map(t=>`<button type="button" data-ct="${t}" aria-pressed="${caseType===t}">${t}</button>`).join('')}</div>`+tbl(['Case','Type','Summary','Member','With','Age'],CASES.filter(r=>caseType==='All'||r[1]===caseType).map(r=>[ilink('case',r[0],esc(r[0])),esc(r[1]),esc(r[2]),esc(r[3]),esc(r[4]),esc(r[5])])))+
   (m?memberCard(m):'')+`</div>`;
 }
 function sessionDlg(ref,mode){
@@ -457,7 +497,7 @@ setInterval(()=>{if(SESSION){if(Date.now()>=SESSION.ends)endSession('time limit'
 
 // ---------- Archives & data ----------
 function archives(){
-  return head('Archives & data')+`<div class="grid">`+box('Jobs',tbl(['Job','State','Result'],JOBS.map(j=>[esc(j[0]),chip(j[1],j[2]),esc(j[3])])),'w')+
+  return head('Archives & data')+`<div class="grid">`+box('Jobs',tbl(['Job','State','Result'],JOBS.map((j,i)=>[ilink('job',i,esc(j[0])),chip(j[1],j[2]),esc(j[3])])),'w')+
   box('Archive tools',tbl(['Tool','State'],[['Keeper handover','1 waiting period'],['Recover one item','Ready'],['Imports','1 needs review'],['Merges (reversible)','None open'],['Duplicate accounts','1 to review'],['Retract a fact (keeps the source chain)','Ready'],['Erase (rights request, separate approval)','None open'],['Export check','Passed 6 Dec']].map(r=>[esc(r[0]),esc(r[1])])))+
   box('Continuity',tbl(['Check','State','Source'],CONT.map(c=>[esc(c[0]),chip(c[1],c[2]),esc(c[3])])))+
   box('Protective hiding',tbl(['Item','State'],HIDE.map(h=>[esc(h[0]),chip(h[1],h[2])])),'',`<button type="button" class="q" data-hidef="">Hide something</button>`)+
@@ -472,7 +512,7 @@ function hideDlg(){
 // ---------- Content & site ----------
 function content(){
   return head('Content & site','','mixed')+`<div class="grid">`+box('Site buttons <span class="pd live">Live data</span>',LIVEBTNS==null?'<p class="mut" style="margin:0">Loading…</p>':LIVEBTNS==='err'?`<p class="mut" style="margin:0">${chip('Couldn’t reach the buttons sheet','unk')}</p>`:tbl(['Button','Goes to','State'],LIVEBTNS.map(b=>[esc(b[0]),esc(b[1]),chip(b[2],b[3])])),'w')+
-  box('Help answers and resources',tbl(['Title','Kind','State','Reviewer'],HELP.map(h=>[esc(h[0]),esc(h[1]),chip(h[2],h[3]),esc(h[4])])))+
+  box('Help answers and resources',tbl(['Title','Kind','State','Reviewer'],HELP.map((h,i)=>[ilink('help',i,esc(h[0])),esc(h[1]),`<a href="#item/help/${i}" class="chipl" aria-label="${esc(ACTST['help/'+i]||h[2])}: open ${esc(h[0])}">${chip(ACTST['help/'+i]||h[2],h[3])}</a>`,esc(h[4])])))+
   box('Addresses',tbl(['Address','Old addresses','Links','State'],[['/your-family/','/join/ → here','All working','Live'],['/examples/','—','1 broken link','Needs fix'],['/sandbox-preview/','—','All working','Live']].map(a=>[esc(a[0]),esc(a[1]),a[2].includes('broken')?chip(a[2],'att'):esc(a[2]),chip(a[3],a[3]==='Live'?'ok':'att')])))+
   box('Changes on the page',tbl(['Change','Where','State'],[['Footer link text','Every page',chip('Preview','att')],['Person: birth year','Test family',chip('Draft','off')]]))+
   box('Test family and pictures',`<div class="row"><a href="#content">Open test family</a><a href="#content">Image picker</a></div>`)+`</div>`;
@@ -510,7 +550,7 @@ function staff(){return head('Insight')+`<div class="grid">`+
   box('Waitlist <a href="#waitlist">Open</a>',kv([['Confirmed sign-ups','387'],['Repeats or bots removed','23'],['Opted out','4'],['From the homepage','61%'],['From shared links','28%'],['Kept until','Customer system handover (not forever)']]))+
   box('Demand, last 30 days · proposed, needs privacy review',tbl(['Sign-up location','Waitlist','Region chosen','Language chosen'],DEMAND.map(r=>r.map(esc))))+
   box('Counts',kv([['Exports that worked','6 of 6'],['Support minutes per case',chip('No data','unk')],['Private content tracked',chip('No data','unk')]]))+`</div>`;}
-function auditV(){return head('Audit log')+box('Every change',tbl(['When','Who','What','Scope','Before','After','Reason','Undo','State'],AUD.map(a=>[esc(a.when),esc(a.who),`<b>${esc(a.what)}</b> <span class="mut">${esc(a.id)}</span>`,esc(a.scope),esc(a.before),esc(a.after),esc(a.reason),esc(a.rev),chip(a.state,a.state==='Applied'?'ok':'att')])),'w');}
+function auditV(){return head('Audit log')+box('Every change',tbl(['When','Who','What','Scope','Before','After','Reason','Undo','State'],AUD.map(a=>[esc(a.when),esc(a.who),`${ilink('aud',a.id,'<b>'+esc(a.what)+'</b>')} <span class="mut">${esc(a.id)}</span>`,esc(a.scope),esc(a.before),esc(a.after),esc(a.reason),esc(a.rev),chip(a.state,a.state==='Applied'?'ok':'att')])),'w');}
 const later=(t,items)=>head(t)+box('Later',tbl(['Will hold','State'],items.map(i=>[esc(i),chip('Not built','off')])),'w');
 
 // ---------- Account & alerts ----------
@@ -536,8 +576,8 @@ function updates(){const list=UPDATES.filter(u=>upF==='All'||u[0]===upF);
 const LV=['None','View','Edit'];const ENDS={};
 function team(){
   return head('Team & access',`<button type="button" id="addAdmin">Add a team member</button>`)+`<div class="grid">`+
-  box('All admin access at a glance',tbl(['Person','Role',...AREAS,'Special','2-step','Last used',''],TEAM.map((t,i)=>[`<b>${esc(t[0])}</b>`,esc(t[1]),...t.slice(2,9).map(v=>chip(v,v==='None'?'na':v==='All'||v==='Edit'?'att':'ok')),(i?(GRANTS[i].length?GRANTS[i].map(esc).join('<br>'):chip('None','na')):'All')+(ENDS[i]&&ENDS[i]!=='No end date'?`<div class="mut">Ends: ${esc(ENDS[i])}</div>`:''),chip(t[9],t[9]==='On'?'ok':'hi'),esc(t[10]),i?`<button type="button" class="q" data-team="${i}">Edit<span class="sr"> ${esc(t[0])}</span></button>`:chip('Only you','na')])),'w')+
-  (INVITES.length?box('Invites waiting',tbl(['Email','Role','Expires','State'],INVITES.map(v=>v.map(esc))),'w'):'')+
+  box('All admin access at a glance',tbl(['Person','Role',...AREAS,'Special','2-step','Last used',''],TEAM.map((t,i)=>[ilink('team',i,'<b>'+esc(t[0])+'</b>'),esc(t[1]),...t.slice(2,9).map(v=>chip(v,v==='None'?'na':v==='All'||v==='Edit'?'att':'ok')),(i?(GRANTS[i].length?GRANTS[i].map(esc).join('<br>'):chip('None','na')):'All')+(ENDS[i]&&ENDS[i]!=='No end date'?`<div class="mut">Ends: ${esc(ENDS[i])}</div>`:''),chip(t[9],t[9]==='On'?'ok':'hi'),esc(t[10]),i?`<button type="button" class="q" data-team="${i}">Edit<span class="sr"> ${esc(t[0])}</span></button>`:chip('Only you','na')])),'w')+
+  (INVITES.length?box('Invites waiting',tbl(['Who','Role','Expires','State'],INVITES.map(v=>v.map(esc))),'w'):'')+
   box('Departures',tbl(['Person','Open work','Access ends'],[['Reed Bullfrog','41 open cases to transfer','When cases are moved']].map(r=>r.map(esc))))+
   box('Preview a role (read only)',`<div class="row"><label for="pr" class="sr">Role</label><select id="pr">${Object.keys(ROLES).map(r=>`<option>${esc(r)}</option>`).join('')}</select><button type="button" id="prGo">Preview</button></div>`)+`</div>`;}
 function teamDlg(i){const t=TEAM[i];
@@ -546,9 +586,12 @@ function teamDlg(i){const t=TEAM[i];
   $('tp').onchange=()=>{const v=PRESETS[$('tp').value];if(v)v.forEach((x,k)=>$('ta'+k).value=x);};
   $('dlgOk').onclick=()=>{if(!/^\d{6}$/.test($('tc').value)){$('tm').textContent='Enter your 6-digit code.';return;}const g=SPECIAL.filter((x,k)=>$('sp'+k).checked).map(x=>x[0]);const before=GRANTS[i].join(', ');GRANTS[i]=g;ENDS[i]=$('tx').value;if(before!==g.join(', '))audit(`Special permissions: ${t[0]}`,'Team access',{before:before||'None',after:g.join(', ')||'None',reason:'Super admin',rev:'Yes'});fin(AREAS.map((a,k)=>$('ta'+k).value),'Access changed');};
   $('tRemove').onclick=()=>{GRANTS[i]=[];fin(AREAS.map(()=> 'None'),'Access removed');};}
-function addAdminDlg(){
-  dialog('Add a team member',`<label for="ne">Their email</label><input id="ne" type="email" class="full"><label for="nr">Role</label><select id="nr" class="full">${Object.keys(ROLES).map(r=>`<option>${esc(r)}</option>`).join('')}</select><label for="nx">Invite expires</label><select id="nx" class="full"><option>48 hours</option><option>7 days</option></select><label for="nc">Your 2-step code (required)</label><input id="nc" class="full" inputmode="numeric" autocomplete="one-time-code"><p class="mut" style="margin:6px 0 0">They must sign in with 2-step before any access starts. Only you can add team members.</p><p class="msg" id="nm" role="alert"></p>`,`<button type="button" id="dlgOk">Send invite</button>`);
-  $('dlgOk').onclick=()=>{const e=$('ne').value.trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)||!/^\d{6}$/.test($('nc').value)){$('nm').textContent='Enter an email and your 6-digit code.';return;}
+let NPICK=null;
+const npList=q=>{q=q.trim().toLowerCase();const hit=q?MEMBERS.filter(m=>[m.name,m.ref,m.email,m.loc].join(' ').toLowerCase().includes(q)&&!TEAM.some(t=>t[0]===m.name)):[];return hit.length?hit.slice(0,6).map(m=>`<button type="button" class="q" data-npick="${m.ref}" style="justify-content:flex-start;text-align:left;width:100%">${esc(m.name)} <span class="mut">· ${esc(m.ref)} · ${esc(m.loc)}</span></button>`).join(''):q?'<p class="mut" style="margin:0">No member found. Use an email below instead.</p>':'';};
+function addAdminDlg(){NPICK=null;
+  dialog('Add a team member',`<label for="nsrch">Find them in the member list</label><input id="nsrch" type="search" class="full" placeholder="Name, email, place or member ID" autocomplete="off"><div id="npL" class="stackl" aria-live="polite" style="display:grid;gap:4px;margin-top:4px"></div><p id="npSel" style="margin:6px 0 0" aria-live="polite">No one picked yet.</p><details style="margin-top:6px"><summary>Not a member yet? Invite by email</summary><label for="ne">Their email</label><input id="ne" type="email" class="full"></details><label for="nr">Role</label><select id="nr" class="full">${Object.keys(ROLES).map(r=>`<option>${esc(r)}</option>`).join('')}</select><label for="nx">Invite expires</label><select id="nx" class="full"><option>48 hours</option><option>7 days</option></select><label for="nc">Your 2-step code (required)</label><input id="nc" class="full" inputmode="numeric" autocomplete="one-time-code"><p class="mut" style="margin:6px 0 0">They must sign in with 2-step before any access starts. Only you can add team members.</p><p class="msg" id="nm" role="alert"></p>`,`<button type="button" id="dlgOk">Send invite</button>`);
+  $('nsrch').oninput=()=>{$('npL').innerHTML=npList($('nsrch').value);};
+  $('dlgOk').onclick=()=>{const pm=NPICK&&MEMBERS.find(x=>x.ref===NPICK);const e=pm?pm.name+' ('+pm.ref+')':$('ne').value.trim();if((!pm&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))||!/^\d{6}$/.test($('nc').value)){$('nm').textContent='Pick a member (or enter an email) and your 6-digit code.';return;}
    INVITES.push([e,$('nr').value,$('nx').value,'Waiting']);audit(`Invited ${e}`,`Role ${$('nr').value}`,{reason:'Super admin',state:'Invite waiting'});$('dlg').close();render();say('Invite saved. Practice only: nothing was sent.');};}
 const WL=[
  ['W-0391','2026-12-12','Maya','m•••@example.test','Austin, Texas, US','Homepage','Not sent'],
@@ -565,7 +608,7 @@ function waitlist(){
   const list=WL.filter(F[wlFilter]).sort(S[wlSort]);
   return head('Waitlist',`<label for="wls" class="sr">Sort</label><select id="wls">${Object.keys(S).map(k=>`<option${k===wlSort?' selected':''}>${k}</option>`).join('')}</select><button type="button" id="invSel">Invite selected${wlSel.size?' ('+wlSel.size+')':''}</button>`)+
   `<div class="filters" role="group" aria-label="Show">${Object.keys(F).map(k=>`<button type="button" data-wf="${k}" aria-pressed="${wlFilter===k}">${k} <span class="mut">${WL.filter(F[k]).length}</span></button>`).join('')}</div>`+
-  box(`${list.length} on the list`,tbl(['','Signed up','Name','Email','Place','Came from','Invite',''],list.map(w=>[`<label class="opt"><input type="checkbox" data-wsel="${w[0]}" ${wlSel.has(w[0])?'checked':''}><span class="sr">Select ${esc(w[2])}</span></label>`,esc(new Date(w[1]+'T12:00:00').toLocaleDateString([],{month:'short',day:'numeric'})),esc(w[2]),esc(w[3]),esc(w[4]),esc(w[5]),chip(w[6],w[6]==='Accepted'?'ok':w[6]==='Expired'?'unk':w[6]==='Not sent'?'na':'att'),`<div class="row">${w[6]==='Accepted'?'':`<button type="button" class="q" data-inv="${w[0]}">${w[6]==='Not sent'?'Invite':'Resend'}<span class="sr"> ${esc(w[2])}</span></button>`}<button type="button" class="t" data-off="${w[0]}">Take off<span class="sr"> ${esc(w[2])}</span></button></div>`])),'w');
+  box(`${list.length} on the list`,tbl(['','Signed up','Name','Email','Place','Came from','Invite',''],list.map(w=>[`<label class="opt"><input type="checkbox" data-wsel="${w[0]}" ${wlSel.has(w[0])?'checked':''}><span class="sr">Select ${esc(w[2])}</span></label>`,esc(new Date(w[1]+'T12:00:00').toLocaleDateString([],{month:'short',day:'numeric'})),ilink('wl',w[0],esc(w[2])),esc(w[3]),esc(w[4]),esc(w[5]),chip(w[6],w[6]==='Accepted'?'ok':w[6]==='Expired'?'unk':w[6]==='Not sent'?'na':'att'),`<div class="row">${w[6]==='Accepted'?'':`<button type="button" class="q" data-inv="${w[0]}">${w[6]==='Not sent'?'Invite':'Resend'}<span class="sr"> ${esc(w[2])}</span></button>`}<button type="button" class="t" data-off="${w[0]}">Take off<span class="sr"> ${esc(w[2])}</span></button></div>`])),'w');
 }
 function inviteDlg(ids){const ws=WL.filter(w=>ids.includes(w[0]));
   dialog(ws.length===1?`Invite ${ws[0][2]}`:`Invite ${ws.length} people`,`${kv([['Who',ws.map(w=>esc(w[2])).join(', ')],['What they get','One email with a private invite link to start their family'],['Link lasts','14 days, then it expires'],['After they join','They leave the waitlist automatically'],['Nothing else','No other emails, no promotions']])}<p class="mut" style="margin:6px 0 0">Practice data: nothing is sent yet. Real invites need the invite email approved first.</p>`,`<button type="button" id="dlgOk">Send ${ws.length===1?'invite':ws.length+' invites'}</button>`);
@@ -573,19 +616,20 @@ function inviteDlg(ids){const ws=WL.filter(w=>ids.includes(w[0]));
 function offDlg(id){const w=WL.find(x=>x[0]===id);
   dialog(`Take ${w[2]} off the waitlist`,`<label for="wor">Why</label><select id="wor" class="full"><option>Joined</option><option>Asked to leave</option><option>Duplicate</option><option>Not a real sign-up</option></select><p class="mut" style="margin:6px 0 0">Their sign-up is kept in the audit list, not deleted.</p>`,`<button type="button" id="dlgOk">Take off the list</button>`);
   $('dlgOk').onclick=()=>{WL.splice(WL.indexOf(w),1);wlSel.delete(id);audit(`Taken off waitlist: ${id}`,'Waitlist',{reason:$('wor').value,rev:'Yes: add back'});$('dlg').close();render();say(`${w[2]} is off the list (${$('wor').value}).`);};}
-const VIEWS={waitlist,health,updates,team,home,decisions,deliverables,held,ask,people,archives,content,money,platform,staff,audit:auditV,research:()=>later('Research',['Research requests','Source checks','Resource library']),orgs:()=>later('Organizations',['Organization accounts','Shared collections']),account};
+const VIEWS={item:()=>itemV(),waitlist,health,updates,team,home,decisions,deliverables,held,ask,people,archives,content,money,platform,staff,audit:auditV,research:()=>later('Research',['Research requests','Source checks','Resource library']),orgs:()=>later('Organizations',['Organization accounts','Shared collections']),account};
 let cur='home';
 function render(){
   if(SESSION&&Date.now()>=SESSION.ends)return endSession('time limit');
   if(cur!=='people')verified=null;
   if(verified&&(!VERIFIED_AT||Date.now()-VERIFIED_AT>15*60000)){verified=null;}
   $('alerts').hidden=!!PREVIEW;$('alerts').textContent=`${crit()} critical`;
-  $('main').innerHTML=allowed(cur)?VIEWS[cur]():head('Not available')+box('No access',`<p style="margin:0">${esc(PREVIEW)} can’t open this area.</p>`,'w');
-  rail(cur);
+  const area=cur==='item'?ITEMS[ITEM.kind].area:cur;
+  $('main').innerHTML=allowed(area)?VIEWS[cur]():head('Not available')+box('No access',`<p style="margin:0">${esc(PREVIEW)} can’t open this area.</p>`,'w');
+  rail(cur==='item'?ITEMS[ITEM.kind].area:cur);
   $('main').querySelectorAll('.scroll').forEach(d=>{if(d.scrollWidth>d.clientWidth+1){const h=d.closest('section')?.getAttribute('aria-label')||'Table';d.tabIndex=0;d.setAttribute('role','region');d.setAttribute('aria-label',h+' (scrolls sideways)');}});
   if(lastMsg&&$('msg')){$('msg').textContent=lastMsg;}
 }
-function go(){$('rail').classList.remove('open');const h=location.hash.slice(1);cur=VIEWS[h]?h:'home';render();}
+function go(){$('rail').classList.remove('open');const h=decodeURIComponent(location.hash.slice(1));if(h.startsWith('item/')){const [,k,...r]=h.split('/');ITEM={kind:k,key:r.join('/')};cur=ITEMS[k]?'item':'home';}else cur=VIEWS[h]&&h!=='item'?h:'home';render();}
 window.addEventListener('hashchange',()=>{lastMsg='';go();$('main').focus({preventScroll:true});window.scrollTo(0,0);});
 async function gate(){
   const msg=t=>{$('gateMsg').innerHTML=t;};
@@ -611,7 +655,7 @@ document.addEventListener('click',e=>{
   if(b.id==='skip'){e.preventDefault();return $('main').focus();}
   if(b.id==='endS')return endSession('ended by you');
   if(b.id==='endP'){PREVIEW=null;banner();render();return;}
-  if(PREVIEW&&(b.dataset.pick||b.dataset.undo||b.dataset.sess||b.dataset.edit||b.dataset.hidef!=null||b.dataset.openm||b.dataset.basic||b.dataset.reset||b.dataset.team||b.dataset.inv||b.dataset.off||b.dataset.den||b.dataset.grip||['aiOn','arrange','arrange2','bkp','addAdmin','invSel','big'].includes(b.id))){e.preventDefault();return say(`Preview: read only. Nothing was changed.`);}
+  if(PREVIEW&&(b.dataset.pick||b.dataset.undo||b.dataset.sess||b.dataset.edit||b.dataset.hidef!=null||b.dataset.openm||b.dataset.basic||b.dataset.reset||b.dataset.team||b.dataset.act||b.dataset.inv||b.dataset.off||b.dataset.den||b.dataset.grip||['aiOn','arrange','arrange2','bkp','addAdmin','invSel','big'].includes(b.id))){e.preventDefault();return say(`Preview: read only. Nothing was changed.`);}
   if(b.id==='arrange'||b.id==='arrange2')return arrange();
   if(b.dataset.grip){if(dragged)return;return gripMenu(b.dataset.grip);}
   if(b.dataset.f){decFilter=b.dataset.f;render();return document.querySelector(`[data-f="${decFilter}"]`).focus();}
@@ -620,6 +664,8 @@ document.addEventListener('click',e=>{
     $('dlgOk').onclick=()=>{const w=$('ovr').value.trim();if(!w){$('ovm').textContent='Write a reason.';return;}$('dlg').close();verified=ref;VERIFIED_AT=Date.now();audit(`Opened member ${ref}`,'Member profile',{reason:w});render();$('main').querySelector(`[data-sess^="${ref}"]`)?.focus();};return;}
   if(b.dataset.basic)return basicDlg(b.dataset.basic);
   if(b.dataset.reset){const m=MEMBERS.find(x=>x.ref===b.dataset.reset);audit(`Password reset sent to ${m.ref}`,'Sign-in',{reason:'Super admin',state:'Sent (practice)'});return say(`Reset link would go to ${m.name}’s email. Their current sessions end. Practice only.`);}
+  if(b.dataset.act)return actDlg(b.dataset.act);
+  if(b.dataset.npick){NPICK=b.dataset.npick;const m=MEMBERS.find(x=>x.ref===NPICK);$('npSel').innerHTML=`Picked: <b>${esc(m.name)}</b> ${esc(m.ref)} · ${esc(m.loc)} · ${m.ver&&m.ver.length?'verified profile':'no verification yet'}`;$('dlgOk').disabled=false;return;}
   if(b.dataset.team)return teamDlg(+b.dataset.team);
   if(b.id==='addAdmin')return addAdminDlg();
   if(b.dataset.uf){upF=b.dataset.uf;render();return document.querySelector(`[data-uf="${upF}"]`).focus();}
