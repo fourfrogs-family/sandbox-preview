@@ -178,16 +178,16 @@ ul.res{list-style:none;padding:0;margin:0}ul.res li{display:flex;flex-wrap:wrap;
 <script>
 {
 // One page, two homes (founder card 13 Dec 2026, 8:23 pm PT, "One real sign-in"):
-//   fourfrogs.family/admin/                 -> real database (family-archive), shared sign-in at /keeper/
+//   fourfrogs.family/admin/                 -> real database (family-archive), shared sign-in at /sign-in/
 //   fourfrogs.family/sandbox-preview/admin/ -> sandbox (fictional data only), tester sign-in
 // Keys are publishable: public by design; database rules decide access (0021: founder + aal2 only).
 const REAL = location.pathname.startsWith('/admin/');
 const CFG = REAL
-  ? { url: 'https://nxxbizvubhudwqahkgbg.supabase.co', key: 'sb_publishable__l5J_qsoTzeSNX6CfrCviA_U_4ZDwq8', storageKey: 'fff-signin', stayKey: 'fff-signin-stay', home: '/keeper/', homeName: 'the sign-in page', env: 'Real data' }
+  ? { url: 'https://nxxbizvubhudwqahkgbg.supabase.co', key: 'sb_publishable__l5J_qsoTzeSNX6CfrCviA_U_4ZDwq8', storageKey: 'fff-signin', stayKey: 'fff-signin-stay', home: '/sign-in/', homeName: 'the sign-in page', env: 'Real data' }
   : { url: 'https://dnjxgiwamvvvcgoxjvxo.supabase.co', key: 'sb_publishable_cvi4nkjLd6iqIEqUc7hCXA_1iHIpa4t', storageKey: 'fff-tester', stayKey: 'fff-stay', home: '../', homeName: 'the tester page', env: 'Sandbox' };
 const SB_URL = CFG.url, SB_KEY = CFG.key;
 document.getElementById('envTag').textContent = CFG.env;
-if (REAL) document.getElementById('acctLink').href = CFG.home;
+if (REAL) document.getElementById('acctLink').href = '/account/';
 const safeStore = st => { try { st.setItem('_t','1'); st.removeItem('_t'); return st; } catch { return undefined; } };
 let STAY = false; try { STAY = localStorage.getItem(CFG.stayKey) === '1'; } catch {}
 const sbStore = safeStore(STAY ? localStorage : sessionStorage);
