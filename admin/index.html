@@ -546,8 +546,9 @@ function banner(){
 }
 setInterval(()=>{if(SESSION){if(Date.now()>=SESSION.ends)endSession('time limit');else{const t=$('banT');if(t)t.textContent=banText();}}},30000);
 
-// ---------- Accounts (live data; 0038: founder + 2-step only, read-only, every open logged) ----------
+// ---------- Accounts (live data; 0042: founder + 2-step only, read-only, every open logged) ----------
 // Halley 20 Dec 2026: see every account, totals, who sent which files and what was approved.
+// Titles and file names show only for families the admin keeps or holds a support grant for (Security 01 F3).
 // Passwords are never shown or set here: "Send password reset" makes Supabase email the person a reset link.
 // "Look as this person" waits for Security review (read-only, time-limited, logged, reason required).
 let ACC=null, ACCD={}, accKind='All';
@@ -556,6 +557,7 @@ const ROLEN={owner:'Keeper',editor:'Co-keeper',member:'Family member',researcher
 const SUGN={mystery_answer:'Mystery answers',photo_tag:'Photo tags',add_date:'Dates',add_relative:'Relatives',memory:'Memories'};
 const KINDN={photograph:'Photo',document:'Document',recipe:'Recipe',treasure:'Treasure',memory:'Memory',collection:'Collection',other:'Other',mystery_answer:'Mystery answer',photo_tag:'Photo tag',add_date:'Date',add_relative:'Relative'};
 const adate=t=>t?new Date(t).toLocaleDateString([], {month:'short',day:'numeric',year:'numeric'}):'Never';
+const ATYPE=t=>({'image/jpeg':'Photo (JPEG)','image/png':'Picture (PNG)','image/heic':'Photo (HEIC)','image/heif':'Photo (HEIF)','image/webp':'Picture (WebP)','image/tiff':'Scan (TIFF)','application/pdf':'PDF'})[t]||'File';
 const asize=b=>b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
 const n0=v=>v==null?chip('Not recorded yet','unk'):esc(String(v));
 async function loadAccounts(force){
@@ -624,10 +626,11 @@ function accountV(id){
     return box('Families and roles',rows.length?kv(rows):'<p class="mut" style="margin:0">Not in any family yet.</p>');})()+
   box(`Files sent <span class="mut">${files} file${files===1?'':'s'} in ${d.batches.length} send${d.batches.length===1?'':'s'}</span>`,
     d.batches.length?d.batches.map(b=>`<h3 style="margin:10px 0 4px">${esc(adate(b.sent))} · ${esc(b.archive)} <span class="mut">receipt ${esc(b.receipt)}${b.on_behalf_of?` · for ${esc(b.on_behalf_of)}`:''}</span></h3>`+
-      tbl(['Item','Kind','Files','Review','Reviewer’s note'],b.items.map(i=>[esc(i.title||'Untitled')+(i.date?`<br><span class="mut">${esc(i.date)}</span>`:''),esc(KINDN[i.kind]||i.kind),
-        i.files.length?i.files.map(f=>`${esc(f.name||'Unnamed file')} <span class="mut">${esc(f.part)}${f.page?' '+esc(f.page):''} · ${esc(asize(f.bytes))}</span>${f.status==='failed'?' '+chip('Didn’t upload','hi'):f.status==='pending'?' '+chip('Still uploading','unk'):''}${f.repeat?' '+chip('Copy of an earlier file','unk'):''}`).join('<br>'):'<span class="mut">No file</span>',
-        chip(...(ACCST[i.status]||[i.status,'unk'])),i.status_note?esc(i.status_note):'<span class="mut">—</span>']))+
-      (b.loose_files.length?`<p class="mut" style="margin:6px 0 0">Not yet sorted into an item: ${b.loose_files.map(f=>esc(f.name||'Unnamed file')).join(', ')}</p>`:'')).join(''):'<p class="mut" style="margin:0">Hasn’t sent anything yet.</p>','w')+`</div>`;
+      (b.content_hidden?`<p class="mut" style="margin:0 0 4px">${chip('Names hidden','unk')} You’re not a keeper of this family, so titles and file names stay private. They show with the keeper’s support grant.</p>`:'')+
+      tbl(['Item','Kind','Files','Review','Reviewer’s note'],b.items.map(i=>[(b.content_hidden?'<span class="mut">Hidden</span>':esc(i.title||'Untitled'))+(i.date?`<br><span class="mut">${esc(i.date)}</span>`:''),esc(KINDN[i.kind]||i.kind),
+        i.files.length?i.files.map(f=>`${b.content_hidden?esc(ATYPE(f.type)):esc(f.name||'Unnamed file')} <span class="mut">${esc(f.part)}${f.page?' '+esc(f.page):''} · ${esc(asize(f.bytes))}</span>${f.status==='failed'?' '+chip('Didn’t upload','hi'):f.status==='pending'?' '+chip('Still uploading','unk'):''}${f.repeat?' '+chip('Copy of an earlier file','unk'):''}`).join('<br>'):'<span class="mut">No file</span>',
+        chip(...(ACCST[i.status]||[i.status,'unk'])),i.status_note?esc(i.status_note):`<span class="mut">${b.content_hidden?'Hidden':'—'}</span>`]))+
+      (b.loose_files.length?`<p class="mut" style="margin:6px 0 0">Not yet sorted into an item: ${b.loose_files.map(f=>b.content_hidden?esc(ATYPE(f.type)):esc(f.name||'Unnamed file')).join(', ')}</p>`:'')).join(''):'<p class="mut" style="margin:0">Hasn’t sent anything yet.</p>','w')+`</div>`;
 }
 function resetDlg(id,email){
   dialog('Send password reset',`<p style="margin:0 0 8px">Supabase will email <b>${esc(email)}</b> a link to choose a new password. Their current password keeps working until they do.</p><p class="mut" style="margin:0">You never see the new password. This is logged.</p><p class="msg" id="rmsg" role="alert"></p>`,`<button type="button" id="dlgOk">Send the email</button>`);
