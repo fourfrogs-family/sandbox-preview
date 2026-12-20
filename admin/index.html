@@ -551,7 +551,7 @@ setInterval(()=>{if(SESSION){if(Date.now()>=SESSION.ends)endSession('time limit'
 // Titles and file names show only for families the admin keeps or holds a support grant for (Security 01 F3).
 // Passwords are never shown or set here: "Send password reset" makes Supabase email the person a reset link.
 // "Look as this person" waits for Security review (read-only, time-limited, logged, reason required).
-let ACC=null, ACCD={}, accKind='All';
+let ACC=null, ACCD={}, accKind='All', accQ='';
 const ACCST={accepted:['Approved','ok'],awaiting_review:['Waiting for review','att'],needs_clarification:['Needs more info','att'],deferred:['Held for later','unk'],declined:['Not approved','hi']};
 const ROLEN={owner:'Keeper',editor:'Co-keeper',member:'Family member',researcher:'Researcher',contributor:'Contributor'};
 const SUGN={mystery_answer:'Mystery answers',photo_tag:'Photo tags',add_date:'Dates',add_relative:'Relatives',memory:'Memories'};
@@ -596,13 +596,13 @@ function accounts(){
     ...Object.keys(SUGN).map(k=>[SUGN[k]+' suggested',esc(sg[k]||0)])]))+
   box('Files sent',kv([['People who sent files',esc(u.people||0)],['Times they sent',esc(u.batches||0)],['Files',esc(u.files||0)],['Items',esc(u.items||0)],
     ...['accepted','awaiting_review','needs_clarification','deferred','declined'].map(k=>[ACCST[k][0],ib[k]?chip(String(ib[k]),ACCST[k][1]):'0'])]))+
-  box(`Every account <span class="mut">${list.length} of ${ACC.list.length}</span>`,
-    `<div class="row"><div style="flex:1 1 260px"><label for="accQ">Find by name or email</label><input id="accQ" type="search" class="full" autocomplete="off"></div></div>`+
+  box(`Every account <span class="mut" id="accN">${list.length} of ${ACC.list.length}</span>`,
+    `<div class="row"><div style="flex:1 1 260px"><label for="accQ">Find by name or email</label><input id="accQ" type="search" class="full" autocomplete="off" value="${esc(accQ)}"></div></div>`+
     `<div class="filters" role="group" aria-label="Show">${['All','Keepers','Family members','Contributors','Sent files','No family yet'].map(t=>`<button type="button" data-acck="${t}" aria-pressed="${accKind===t}">${t}</button>`).join('')}</div>`+
     tbl(['Account','Family and role','Last signed in','Joined','Files sent','Review'],list.map(a=>[
       `<a href="#accounts/${esc(a.id)}" data-acct="${esc(((a.display_name||'')+' '+(a.email||'')).toLowerCase())}">${esc(a.display_name||a.email)}</a>${a.display_name?`<br><span class="mut">${esc(a.email)}</span>`:''}${a.blocked?' '+chip('Blocked','hi'):''}${a.confirmed?'':' '+chip('Email not confirmed','unk')}`,
       accRoles(a),esc(adate(a.last_sign_in_at)),esc(adate(a.created_at)),a.files?`${esc(a.files)} in ${esc(a.batches)} send${a.batches===1?'':'s'}`:'<span class="mut">None</span>',accItems(a.items)]))+
-    (list.length?'':'<p class="mut">No accounts match.</p>'),'w')+`</div>`;
+    `<p class="mut" id="accNone"${list.length?' hidden':''}>No accounts match.</p>`,'w')+`</div>`;
 }
 function accountV(id){
   const back=`<p class="back"><a href="#accounts" data-back="1">← Back to Accounts</a></p>`;
@@ -640,15 +640,17 @@ function resetDlg(id,email){
     if(lg.error){$('rmsg').textContent='Couldn’t log it, so nothing was sent. Check your 2-step sign-in and try again.';ok.disabled=false;return;}
     const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:'https://fourfrogs.family/join/?reset=1'});
     if(error){$('rmsg').textContent='The email service refused: '+(error.message||'unknown error')+'. Nothing reached them.';ok.disabled=false;return;}
-    $('dlg').close();lastMsg=`Reset email sent to ${email}.`;render();};
+    $('dlg').close();lastMsg=`Reset email sent to ${email}.`;render();$('accReset')?.focus();};
 }
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||cur!=='accounts')return;
-  if(b.dataset.acck){accKind=b.dataset.acck;render();return;}
+  if(b.dataset.acck){accKind=b.dataset.acck;render();accFind();document.querySelector(`[data-acck="${CSS.escape(accKind)}"]`)?.focus();return;}
   if(b.id==='accRefresh'){ACC=null;render();return;}
   if(b.id==='accRefresh1'){delete ACCD[b.dataset.id];render();return;}
   if(b.id==='accReset')resetDlg(b.dataset.id,b.dataset.email);});
-document.addEventListener('input',e=>{if(e.target.id!=='accQ')return;const q=e.target.value.trim().toLowerCase();
-  $('main').querySelectorAll('a[data-acct]').forEach(a=>{a.closest('tr').hidden=!!q&&!a.dataset.acct.includes(q);});});
+function accFind(){const q=accQ.trim().toLowerCase(),rows=[...$('main').querySelectorAll('a[data-acct]')];let n=0;
+  rows.forEach(a=>{const hide=!!q&&!a.dataset.acct.includes(q);a.closest('tr').hidden=hide;if(!hide)n++;});
+  if($('accN'))$('accN').textContent=`${n} of ${ACC&&ACC.list?ACC.list.length:n}`;if($('accNone'))$('accNone').hidden=n>0;}
+document.addEventListener('input',e=>{if(e.target.id!=='accQ')return;accQ=e.target.value;accFind();});
 
 // ---------- Archives & data ----------
 function archives(){
@@ -870,6 +872,7 @@ function render(){
   $('main').querySelectorAll('.scroll').forEach(d=>{if(d.scrollWidth>d.clientWidth+1){const h=d.closest('section')?.getAttribute('aria-label')||'Table';d.tabIndex=0;d.setAttribute('role','region');d.setAttribute('aria-label',h+' (scrolls sideways)');}});
   if(lastMsg&&$('msg')){$('msg').textContent=lastMsg;}
   if(OPENID)openTarget();
+  if(cur==='accounts'&&accQ&&$('accQ'))accFind();
 }
 // Open the exact record named in the address (#decisions/D-41, #held/H1, #ask/q-…, #content/btn-…), highlight it and move focus there.
 function openTarget(){const el=document.getElementById(OPENID);
