@@ -323,7 +323,7 @@ const crit = () => pending().filter(d=>d.lvl==='Critical').length + HELD.filter(
 // ---------- navigation (B0 first, B1–B7 operations, B8–B9 later) ----------
 const NAV = () => [
  ['Desk',[['home','Home'],['decisions','Decisions',pending().length],['deliverables','Deliverables'],['held','Held up',moving().length],['updates','Updates'],['ask','Ask']]],
- ['Daily work',[['people','People & cases'],['waitlist','Waitlist'],['archives','Archives & data'],['content','Content & site']]],
+ ['Daily work',[['accounts','Accounts'],['people','People & cases'],['waitlist','Waitlist'],['archives','Archives & data'],['content','Content & site']]],
  ['Company',[['health','Company health'],['team','Team & access'],['money','Money'],['platform','Platform'],['staff','Insight'],['audit','Audit log']]],
  ['Later',[['research','Research',null,1],['orgs','Organizations',null,1]]],
  [null,[['account','Alerts & display']]],
@@ -546,6 +546,107 @@ function banner(){
 }
 setInterval(()=>{if(SESSION){if(Date.now()>=SESSION.ends)endSession('time limit');else{const t=$('banT');if(t)t.textContent=banText();}}},30000);
 
+// ---------- Accounts (live data; 0038: founder + 2-step only, read-only, every open logged) ----------
+// Halley 20 Dec 2026: see every account, totals, who sent which files and what was approved.
+// Passwords are never shown or set here: "Send password reset" makes Supabase email the person a reset link.
+// "Look as this person" waits for Security review (read-only, time-limited, logged, reason required).
+let ACC=null, ACCD={}, accKind='All';
+const ACCST={accepted:['Approved','ok'],awaiting_review:['Waiting for review','att'],needs_clarification:['Needs more info','att'],deferred:['Held for later','unk'],declined:['Not approved','hi']};
+const ROLEN={owner:'Keeper',editor:'Co-keeper',member:'Family member',researcher:'Researcher',contributor:'Contributor'};
+const SUGN={mystery_answer:'Mystery answers',photo_tag:'Photo tags',add_date:'Dates',add_relative:'Relatives',memory:'Memories'};
+const KINDN={photograph:'Photo',document:'Document',recipe:'Recipe',treasure:'Treasure',memory:'Memory',collection:'Collection',other:'Other',mystery_answer:'Mystery answer',photo_tag:'Photo tag',add_date:'Date',add_relative:'Relative'};
+const adate=t=>t?new Date(t).toLocaleDateString([], {month:'short',day:'numeric',year:'numeric'}):'Never';
+const asize=b=>b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+const n0=v=>v==null?chip('Not recorded yet','unk'):esc(String(v));
+async function loadAccounts(force){
+  if(ACC&&!force)return;
+  ACC={loading:true};
+  const [s,l]=await Promise.all([sb.rpc('admin_accounts_summary'),sb.rpc('admin_accounts_list')]);
+  ACC=(s.error||l.error)?{err:(s.error||l.error).message||'error'}:{sum:s.data,list:l.data||[],at:Date.now()};
+  if(cur==='accounts')render();
+}
+async function loadAccount(id){
+  ACCD[id]={loading:true};
+  const {data,error}=await sb.rpc('admin_account_detail',{p_user:id});
+  ACCD[id]=error?{err:true}:data;
+  if(cur==='accounts')render();
+}
+function accItems(it){const o=it||{};return ['accepted','awaiting_review','needs_clarification','deferred','declined'].filter(k=>o[k]).map(k=>chip(`${o[k]} ${ACCST[k][0].toLowerCase()}`,ACCST[k][1])).join(' ')||'<span class="mut">None</span>';}
+function accRoles(a){const r=(a.roles||[]).map(x=>`${esc(ROLEN[x.role]||x.role)} · ${esc(x.archive)}${x.status==='invited'?' (invited)':''}`);(a.contributes_to||[]).forEach(c=>r.push('Contributor · '+esc(c)));if(a.staff)r.unshift('Staff');return r.join('<br>')||'<span class="mut">No family yet</span>';}
+function accMatch(a){if(accKind==='All')return true;const rs=(a.roles||[]).filter(x=>x.status==='active').map(x=>x.role);
+  return accKind==='Keepers'?rs.some(r=>r==='owner'||r==='editor'):accKind==='Family members'?rs.includes('member'):accKind==='Contributors'?(a.contributes_to||[]).length>0:accKind==='Sent files'?a.batches>0:accKind==='No family yet'?!rs.length&&!(a.contributes_to||[]).length:true;}
+function accounts(){
+  const id=(location.hash.slice(1).split('/')[1]||'');OPENID=null;
+  const refresh='<button type="button" class="q" id="accRefresh">Refresh</button>';
+  if(/^[0-9a-f-]{36}$/.test(id))return accountV(id);
+  if(!ACC){loadAccounts();return head('Accounts',refresh,true)+box('Loading',`<p class="mut" style="margin:0">Loading accounts…</p>`,'w');}
+  if(ACC.loading)return head('Accounts',refresh,true)+box('Loading',`<p class="mut" style="margin:0">Loading accounts…</p>`,'w');
+  if(ACC.err)return head('Accounts',refresh,true)+box('Couldn’t load',`<p style="margin:0">${/function|schema cache/i.test(ACC.err)?'Accounts aren’t switched on for this database yet.':'Couldn’t load the accounts. This needs your 2-step sign-in. Try Refresh.'}</p>`,'w');
+  const s=ACC.sum, u=s.uploads||{}, ib=u.items_by_status||{}, r=s.roles||{}, sg=u.suggestions_by_kind||{};
+  const list=ACC.list.filter(accMatch);
+  return head('Accounts',`<span class="mut">As of ${esc(fwhen(s.as_of))}</span>${refresh}`,true)+`<div class="grid">`+
+  box('Accounts',kv([['Accounts',`<b>${esc(s.accounts)}</b>`+(s.placeholder_signins?` <span class="mut">(+${esc(s.placeholder_signins)} test sign-ins not counted)</span>`:'')],
+    ['New',`${esc(s.new_7d)} this week · ${esc(s.new_30d)} this month`],['Signed in',`${esc(s.active_7d)} this week · ${esc(s.active_30d)} this month`],
+    ['Never signed in',esc(s.never_signed_in)],['Email not confirmed',esc(s.email_unconfirmed)],['2-step on',esc(s.two_step)],['Blocked',esc(s.blocked)]]))+
+  box('Families and roles',kv([['Family archives',esc(s.archives)],['Keepers',esc(r.owner||0)],['Co-keepers',esc(r.editor||0)],['Family members',esc(r.member||0)],['Contributors',esc(s.contributors)],
+    ['Invited, not joined yet',esc(s.invited_not_joined)],['Not in a family yet',esc(s.no_family_yet)],['Asks to join waiting',esc(s.join_requests_pending)]]))+
+  box('Subscribers and use',kv([['Subscribers',`${esc(s.subscribers)} <span class="mut">(payments are off)</span>`],['Searches',n0(s.searches)],['Record requests sent',n0(s.record_requests)],
+    ...Object.keys(SUGN).map(k=>[SUGN[k]+' suggested',esc(sg[k]||0)])]))+
+  box('Files sent',kv([['People who sent files',esc(u.people||0)],['Times they sent',esc(u.batches||0)],['Files',esc(u.files||0)],['Items',esc(u.items||0)],
+    ...['accepted','awaiting_review','needs_clarification','deferred','declined'].map(k=>[ACCST[k][0],ib[k]?chip(String(ib[k]),ACCST[k][1]):'0'])]))+
+  box(`Every account <span class="mut">${list.length} of ${ACC.list.length}</span>`,
+    `<div class="row"><div style="flex:1 1 260px"><label for="accQ">Find by name or email</label><input id="accQ" type="search" class="full" autocomplete="off"></div></div>`+
+    `<div class="filters" role="group" aria-label="Show">${['All','Keepers','Family members','Contributors','Sent files','No family yet'].map(t=>`<button type="button" data-acck="${t}" aria-pressed="${accKind===t}">${t}</button>`).join('')}</div>`+
+    tbl(['Account','Family and role','Last signed in','Joined','Files sent','Review'],list.map(a=>[
+      `<a href="#accounts/${esc(a.id)}" data-acct="${esc(((a.display_name||'')+' '+(a.email||'')).toLowerCase())}">${esc(a.display_name||a.email)}</a>${a.display_name?`<br><span class="mut">${esc(a.email)}</span>`:''}${a.blocked?' '+chip('Blocked','hi'):''}${a.confirmed?'':' '+chip('Email not confirmed','unk')}`,
+      accRoles(a),esc(adate(a.last_sign_in_at)),esc(adate(a.created_at)),a.files?`${esc(a.files)} in ${esc(a.batches)} send${a.batches===1?'':'s'}`:'<span class="mut">None</span>',accItems(a.items)]))+
+    (list.length?'':'<p class="mut">No accounts match.</p>'),'w')+`</div>`;
+}
+function accountV(id){
+  const back=`<p class="back"><a href="#accounts" data-back="1">← Back to Accounts</a></p>`;
+  const d=ACCD[id];
+  if(!d){loadAccount(id);return back+head('Account','',true)+box('Loading',`<p class="mut" style="margin:0">Loading…</p>`,'w');}
+  if(d.loading)return back+head('Account','',true)+box('Loading',`<p class="mut" style="margin:0">Loading…</p>`,'w');
+  if(d.err)return back+head('Account','',true)+box('Couldn’t load',`<p style="margin:0">Couldn’t open this account. It may have been removed, or your 2-step sign-in has ended.</p>`,'w');
+  const real=/@/.test(d.email||'')&&!/\.invalid$/.test(d.email||'');
+  const files=d.batches.reduce((n,b)=>n+b.items.reduce((m,i)=>m+i.files.length,0)+b.loose_files.length,0);
+  return back+head(d.display_name||d.email,`<button type="button" class="q" id="accRefresh1" data-id="${esc(id)}">Refresh</button>`,true)+`<div class="grid">`+
+  box('Account',kv([['Email',esc(d.email)],['Name',d.display_name?esc(d.display_name):'<span class="mut">Not given</span>'],['Account type',esc(d.account_type||'—')+(d.adult_attested?' · adult confirmed':'')],
+    ['Joined',esc(adate(d.created_at))],['Last signed in',esc(adate(d.last_sign_in_at))],['Email confirmed',d.confirmed?'Yes':chip('No','unk')],['2-step',d.two_step?chip('On','ok'):'Off'],
+    ...(d.blocked?[['Blocked',chip('Yes','hi')]]:[])])+
+   `<div class="row" style="margin-top:8px"><button type="button" id="accReset" data-id="${esc(id)}" data-email="${esc(d.email)}"${real?'':' disabled'}>Send password reset</button>`+
+   `<button type="button" class="q" disabled aria-describedby="accLookNote">Look as this person</button></div>`+
+   `<p class="mut" id="accLookNote" style="margin:6px 0 0">You never see or set anyone’s password. The reset email lets them choose a new one. “Look as this person” will be read-only, time-limited and logged. It opens after Security’s review.</p>`)+
+  (()=>{const rows=[...d.memberships.map(m=>[esc(m.archive_name||m.archive),`${esc(ROLEN[m.role]||m.role)} · ${esc(m.status)} since ${esc(adate(m.since))}`]),
+    ...d.contributor.map(c=>[esc(c.archive),`Contributor · ${esc(c.status)} since ${esc(adate(c.since))}`]),
+    ...d.join_requests.map(j=>[esc(j.archive),`Asked to join · ${esc(j.status)} · ${esc(adate(j.sent))}`]),
+    ...d.plans.map(p=>[esc(p.archive),`Plan ${esc(p.plan)} · ${esc(p.status)}${p.simulated?' (practice)':''}`])];
+    return box('Families and roles',rows.length?kv(rows):'<p class="mut" style="margin:0">Not in any family yet.</p>');})()+
+  box(`Files sent <span class="mut">${files} file${files===1?'':'s'} in ${d.batches.length} send${d.batches.length===1?'':'s'}</span>`,
+    d.batches.length?d.batches.map(b=>`<h3 style="margin:10px 0 4px">${esc(adate(b.sent))} · ${esc(b.archive)} <span class="mut">receipt ${esc(b.receipt)}${b.on_behalf_of?` · for ${esc(b.on_behalf_of)}`:''}</span></h3>`+
+      tbl(['Item','Kind','Files','Review','Reviewer’s note'],b.items.map(i=>[esc(i.title||'Untitled')+(i.date?`<br><span class="mut">${esc(i.date)}</span>`:''),esc(KINDN[i.kind]||i.kind),
+        i.files.length?i.files.map(f=>`${esc(f.name||'Unnamed file')} <span class="mut">${esc(f.part)}${f.page?' '+esc(f.page):''} · ${esc(asize(f.bytes))}</span>${f.status==='failed'?' '+chip('Didn’t upload','hi'):f.status==='pending'?' '+chip('Still uploading','unk'):''}${f.repeat?' '+chip('Copy of an earlier file','unk'):''}`).join('<br>'):'<span class="mut">No file</span>',
+        chip(...(ACCST[i.status]||[i.status,'unk'])),i.status_note?esc(i.status_note):'<span class="mut">—</span>']))+
+      (b.loose_files.length?`<p class="mut" style="margin:6px 0 0">Not yet sorted into an item: ${b.loose_files.map(f=>esc(f.name||'Unnamed file')).join(', ')}</p>`:'')).join(''):'<p class="mut" style="margin:0">Hasn’t sent anything yet.</p>','w')+`</div>`;
+}
+function resetDlg(id,email){
+  dialog('Send password reset',`<p style="margin:0 0 8px">Supabase will email <b>${esc(email)}</b> a link to choose a new password. Their current password keeps working until they do.</p><p class="mut" style="margin:0">You never see the new password. This is logged.</p><p class="msg" id="rmsg" role="alert"></p>`,`<button type="button" id="dlgOk">Send the email</button>`);
+  $('dlgOk').onclick=async()=>{const ok=$('dlgOk');ok.disabled=true;$('rmsg').textContent='Sending…';
+    if(!REAL){$('rmsg').textContent='Sandbox: reset emails are switched off here. Nothing was sent.';ok.disabled=false;return;}
+    const lg=await sb.rpc('admin_log_password_reset',{p_user:id});
+    if(lg.error){$('rmsg').textContent='Couldn’t log it, so nothing was sent. Check your 2-step sign-in and try again.';ok.disabled=false;return;}
+    const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:'https://fourfrogs.family/join/?reset=1'});
+    if(error){$('rmsg').textContent='The email service refused: '+(error.message||'unknown error')+'. Nothing reached them.';ok.disabled=false;return;}
+    $('dlg').close();lastMsg=`Reset email sent to ${email}.`;render();};
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||cur!=='accounts')return;
+  if(b.dataset.acck){accKind=b.dataset.acck;render();return;}
+  if(b.id==='accRefresh'){ACC=null;render();return;}
+  if(b.id==='accRefresh1'){delete ACCD[b.dataset.id];render();return;}
+  if(b.id==='accReset')resetDlg(b.dataset.id,b.dataset.email);});
+document.addEventListener('input',e=>{if(e.target.id!=='accQ')return;const q=e.target.value.trim().toLowerCase();
+  $('main').querySelectorAll('a[data-acct]').forEach(a=>{a.closest('tr').hidden=!!q&&!a.dataset.acct.includes(q);});});
+
 // ---------- Archives & data ----------
 function archives(){
   return head('Archives & data')+`<div class="grid">`+box('Jobs',tbl(['Job','State','Result'],JOBS.map((j,i)=>[ilink('job',i,esc(j[0])),chip(j[1],j[2]),esc(j[3])])),'w')+
@@ -752,7 +853,7 @@ function searchV(){
    (q&&!hits.length?box('No matches',`<p style="margin:0">Nothing matched. Try fewer words${DESK==null||LIVEBTNS==null?', or search again once live data has loaded':''}.</p>`,'w'):
     `<div class="grid">${groups.map(g=>box(esc(g)+` <span class="mut">${hits.filter(h=>h[0]===g).length}</span>`,`<ul class="res">${hits.filter(h=>h[0]===g).map(h=>`<li><a href="#${esc(h[2].split('/').map(encodeURIComponent).join('/'))}">${esc(h[1])}</a>${TAG[h[3]]}</li>`).join('')}</ul>`,g==='Ask questions'?'w':'')).join('')}</div>`);
 }
-const VIEWS={search:searchV,item:()=>itemV(),waitlist,health,updates,team,home,decisions,deliverables,held,ask,people,archives,content,money,platform,staff,audit:auditV,research:()=>later('Research',['Research requests','Source checks','Resource library']),orgs:()=>later('Organizations',['Organization accounts','Shared collections']),account};
+const VIEWS={search:searchV,item:()=>itemV(),accounts,waitlist,health,updates,team,home,decisions,deliverables,held,ask,people,archives,content,money,platform,staff,audit:auditV,research:()=>later('Research',['Research requests','Source checks','Resource library']),orgs:()=>later('Organizations',['Organization accounts','Shared collections']),account};
 let cur='home';
 function render(){
   if(SESSION&&Date.now()>=SESSION.ends)return endSession('time limit');
