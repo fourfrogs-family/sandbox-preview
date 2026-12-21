@@ -639,10 +639,70 @@ function accountV(id){
         i.files.length?i.files.map(f=>`${b.content_hidden?esc(ATYPE(f.type)):esc(f.name||'Unnamed file')} <span class="mut">${esc(f.part)}${f.page?' '+esc(f.page):''} · ${esc(asize(f.bytes))}</span>${f.status==='failed'?' '+chip('Didn’t upload','hi'):f.status==='pending'?' '+chip('Still uploading','unk'):''}${f.repeat?' '+chip('Copy of an earlier file','unk'):''}`).join('<br>'):'<span class="mut">No file</span>',
         chip(...(ACCST[i.status]||[i.status,'unk'])),i.status_note?esc(i.status_note):`<span class="mut">${b.content_hidden?'Hidden':'—'}</span>`]))+
       (b.loose_files.length?`<p class="mut" style="margin:6px 0 0">Not yet sorted into an item: ${b.loose_files.map(f=>b.content_hidden?esc(ATYPE(f.type)):esc(f.name||'Unnamed file')).join(', ')}</p>`:'')).join(''):'<p class="mut" style="margin:0">Hasn’t sent anything yet.</p>','w');
-  const sec={overview:()=>accB()+famB()+accX(id,x=>box('At a glance',kv([['Open requests',String(x.requests.filter(isOpenR).length)],['Staff notes',String(x.notes.length)],['Sends',String((x.sends||[]).length)]])+`<p style="margin:6px 0 0"><a href="#accounts/${esc(id)}/activity">What happened</a> · <a href="#accounts/${esc(id)}/roles">Explain access</a> · <a href="#accounts/${esc(id)}/cases">Cases &amp; notes</a></p>`)),
+  const sec={overview:()=>accB()+actionsB(id,d)+famB()+accX(id,x=>box('At a glance',kv([['Open requests',String(x.requests.filter(isOpenR).length)],['Staff notes',String(x.notes.length)],['Sends',String((x.sends||[]).length)]])+`<p style="margin:6px 0 0"><a href="#accounts/${esc(id)}/activity">What happened</a> · <a href="#accounts/${esc(id)}/roles">Explain access</a> · <a href="#accounts/${esc(id)}/cases">Cases &amp; notes</a></p>`)),
     roles:()=>famB()+explainBox(id,d),consent:()=>accX(id,consentTab),activity:()=>accX(id,x=>activityTab(id,x))+filesB(),cases:()=>accX(id,x=>casesTab(id,x)),billing:()=>billingTab(d)};
   return back+head(d.display_name||d.email,`<button type="button" class="q" id="accRefresh1" data-id="${esc(id)}">Refresh</button>`,true)+accTabs(id,tab)+`<div class="grid">`+sec[tab]()+`</div>`;
 }
+// ---------- Account actions (slice 3 part A, 0046) ----------
+// Each is audited with ids and codes only; notes go to staff notes. Never on your own, another staff or the founder account.
+const BLOCKR=[['safety','Someone’s safety'],['security','Account security'],['their_request','They asked'],['misuse','Misuse of the site'],['mistake','Blocked by mistake'],['other','Something else (say in the note)']];
+const HOWR=[['video_call','Video call'],['photo_id','Photo ID'],['known_contact','A contact we already had for them'],['in_person','In person']];
+const actErr=e=>{const m=(e&&e.message)||'';return /not found/i.test(m)?'Couldn’t find that account, or your 2-step sign-in has ended.':/own account|second person|note|reason|checked|2-step|confirmed|times today|kind|block or unblock/i.test(m)?m.charAt(0).toUpperCase()+m.slice(1)+'.':'That didn’t work. Nothing was changed. Try again.';};
+function actionsB(id,d){
+  const staffRow=ACC&&ACC.list&&ACC.list.find(a=>a.id===id);
+  const own=id===ME, staff=!!(staffRow&&staffRow.staff), off=own||staff;
+  const real=/@/.test(d.email||'')&&!/\.invalid$/.test(d.email||'');
+  const b=(i,t,ok)=>`<button type="button" class="q" id="${i}" data-id="${esc(id)}"${off||!ok?' disabled':''}>${t}</button>`;
+  return box('Account actions',`<div class="row">`+
+    b('actOut','Sign out everywhere',true)+
+    (d.blocked?b('actUnblock','Unblock',true):b('actBlock','Block sign-in',true))+
+    (!d.confirmed?b('actConfirm','Resend confirmation email',real):'')+
+    (d.two_step?b('actMfa','Reset 2-step',true):'')+`</div>`+
+    `<p class="mut" style="margin:6px 0 0">${own?'These are for other people’s accounts. Use My account for your own.':staff?'Staff accounts need a second person. Not available here.':'Each action is logged. Blocking and 2-step resets need a note, which goes to Cases &amp; notes.'} Closing an account (30 days to undo) comes next.</p>`);
+}
+// After an action the account reloads; focus goes back to the named button once it is drawn again.
+function actDone(id,msg,foc){$('dlg').close();lastMsg=msg;ACTFOC=foc;delete ACCD[id];delete ACCX[id];ACC=null;render();}
+function outDlg(id){
+  dialog('Sign out everywhere',`<p style="margin:0 0 8px">This ends every sign-in they have, on every device. They can sign straight back in with their password.</p><p class="mut" style="margin:0">A page they already have open can keep working for up to an hour. To stop them signing in at all, block sign-in instead.</p><p class="msg" id="amsg" role="alert"></p>`,`<button type="button" id="dlgOk">Sign them out</button>`);
+  $('dlgOk').onclick=async()=>{$('dlgOk').disabled=true;const {data,error}=await sb.rpc('admin_account_signout',{p_user:id});
+    if(error){$('amsg').textContent=actErr(error);$('dlgOk').disabled=false;return;}
+    actDone(id,`Signed out everywhere (${data.sessions_ended} sign-in${data.sessions_ended===1?'':'s'} ended).`,'actOut');};
+}
+function blockDlg(id,block){
+  dialog(block?'Block sign-in':'Unblock',`<p style="margin:0 0 8px">${block?'They won’t be able to sign in until you unblock them, and every sign-in they have ends now. Nothing they added is removed.':'They’ll be able to sign in again with their password.'}</p>`+
+    `<label for="abR">Reason (required)</label><select id="abR" class="full"><option value="">Choose a reason</option>${BLOCKR.filter(r=>block?r[0]!=='mistake':true).map(r=>`<option value="${r[0]}">${esc(r[1])}</option>`).join('')}</select>`+
+    `<label for="abN">Note for staff (required)</label><textarea id="abN" maxlength="2000" aria-describedby="abH"></textarea><p class="mut" id="abH" style="margin:2px 0 0">Saved to their Cases &amp; notes. Not shown to them.</p><p class="msg" id="amsg" role="alert"></p>`,
+    `<button type="button" id="dlgOk">${block?'Block sign-in':'Unblock'}</button>`);
+  $('dlgOk').onclick=async()=>{const r=$('abR').value,n=$('abN').value.trim();if(!r||!n){$('amsg').textContent='Choose a reason and write a note.';(r?$('abN'):$('abR')).focus();return;}
+    $('dlgOk').disabled=true;const {error}=await sb.rpc('admin_account_block',{p_user:id,p_block:block,p_reason:r,p_note:n});
+    if(error){$('amsg').textContent=actErr(error);$('dlgOk').disabled=false;return;}
+    actDone(id,block?'Sign-in blocked and every sign-in ended.':'Unblocked. They can sign in again.',block?'actUnblock':'actBlock');};
+}
+function confirmDlg(id,email){
+  dialog('Resend confirmation email',`<p style="margin:0 0 8px">Supabase will email <b>${esc(email)}</b> a new link to confirm their address. Up to 3 a day.</p><p class="mut" style="margin:0">This is logged first. If the log fails, nothing is sent.</p><p class="msg" id="amsg" role="alert"></p>`,`<button type="button" id="dlgOk">Send the email</button>`);
+  $('dlgOk').onclick=async()=>{const ok=$('dlgOk');ok.disabled=true;
+    if(!REAL){$('amsg').textContent='Sandbox: emails are switched off here. Nothing was sent.';ok.disabled=false;return;}
+    const lg=await sb.rpc('admin_log_account_email',{p_user:id,p_kind:'confirm_resend'});
+    if(lg.error){$('amsg').textContent=actErr(lg.error)+' Nothing was sent.';ok.disabled=false;return;}
+    const {error}=await sb.auth.resend({type:'signup',email,options:{emailRedirectTo:'https://fourfrogs.family/sign-in/?confirmed=1'}});
+    if(error){$('amsg').textContent='The email service refused: '+(error.message||'unknown error')+'. Nothing reached them.';ok.disabled=false;return;}
+    actDone(id,`Confirmation email sent to ${email}.`,'actConfirm');};
+}
+function mfaDlg(id){
+  dialog('Reset 2-step',`<p style="margin:0 0 8px">Only do this once you’re sure it’s them. It removes their 2-step and signs them out everywhere. They then sign in with their password and set 2-step up again.</p>`+
+    `<label for="amH">How you checked it’s them (required)</label><select id="amH" class="full"><option value="">Choose one</option>${HOWR.map(h=>`<option value="${h[0]}">${esc(h[1])}</option>`).join('')}</select>`+
+    `<label for="amN">Note for staff (required)</label><textarea id="amN" maxlength="2000" aria-describedby="amT"></textarea><p class="mut" id="amT" style="margin:2px 0 0">What you checked, and how they asked. Saved to their Cases &amp; notes.</p><p class="msg" id="amsg" role="alert"></p>`,
+    `<button type="button" id="dlgOk">Reset their 2-step</button>`);
+  $('dlgOk').onclick=async()=>{const h=$('amH').value,n=$('amN').value.trim();if(!h||!n){$('amsg').textContent='Say how you checked it’s them and write a note.';(h?$('amN'):$('amH')).focus();return;}
+    $('dlgOk').disabled=true;const {data,error}=await sb.rpc('admin_account_mfa_reset',{p_user:id,p_how:h,p_note:n});
+    if(error){$('amsg').textContent=actErr(error);$('dlgOk').disabled=false;return;}
+    actDone(id,`2-step reset (${data.factors_removed} removed) and signed out everywhere.`,'actOut');};
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||cur!=='accounts'||!b.id||!/^act[A-Z]/.test(b.id)||b.disabled)return;
+  if(PREVIEW)return say('Preview: read only. Nothing was changed.');
+  const id=b.dataset.id,d=ACCD[id];if(!d)return;
+  if(b.id==='actOut')outDlg(id);else if(b.id==='actBlock')blockDlg(id,true);else if(b.id==='actUnblock')blockDlg(id,false);
+  else if(b.id==='actConfirm')confirmDlg(id,d.email);else if(b.id==='actMfa')mfaDlg(id);});
 function resetDlg(id,email){
   dialog('Send password reset',`<p style="margin:0 0 8px">Supabase will email <b>${esc(email)}</b> a link to choose a new password. Their current password keeps working until they do.</p><p class="mut" style="margin:0">You never see the new password. This is logged.</p><p class="msg" id="rmsg" role="alert"></p>`,`<button type="button" id="dlgOk">Send the email</button>`);
   $('dlgOk').onclick=async()=>{const ok=$('dlgOk');ok.disabled=true;$('rmsg').textContent='Sending…';
@@ -665,7 +725,7 @@ document.addEventListener('input',e=>{if(e.target.id!=='accQ')return;accQ=e.targ
 
 // ---------- Customers slice 1 (0044, 21 Dec 2026): Requests queue, account tabs, What happened, Explain access, notes, receipt lookup ----------
 // Founder go 20 Dec 2026 ("Build slice 1 now"). Council rule: every customer problem has an owner, a next step and evidence it was resolved.
-let REQ=null, REQD={}, reqF='Open', ACCX={}, EXPL={}, RCPT='', HOMEQ=null, ME=null;
+let REQ=null, REQD={}, reqF='Open', ACCX={}, EXPL={}, RCPT='', HOMEQ=null, ME=null, ACTFOC=null;
 const KINDR={access:'Send me a copy',correction:'Correct something',close_account:'Close my sign-in',deletion:'Remove my information',withdraw_consent:'Withdraw a permission',other:'Something else'};
 // Council 20 Dec: closing a sign-in and erasing information are different asks. Say what each one means before anyone acts.
 const KINDHOW={close_account:'Closing ends their sign-in only. What they added stays with the family. If they also want it removed, that is a separate “Remove my information” request.',deletion:'Removing information: before marking done, write in your note exactly what was removed, what stays (and why), and which families were affected.'};
@@ -1112,6 +1172,9 @@ function render(){
   if(lastMsg&&$('msg')){$('msg').textContent=lastMsg;}
   if(OPENID)openTarget();
   if(cur==='accounts'&&accQ&&$('accQ'))accFind();
+  // After an account action the account and its activity reload; keep focus on the action's button through both redraws.
+  if(ACTFOC&&cur==='accounts'){const el=$(ACTFOC),aid=location.hash.slice(1).split('/')[1];if(el)el.focus({preventScroll:true});
+    if(ACCD[aid]&&!ACCD[aid].loading&&ACCX[aid]&&!ACCX[aid].loading){if(!el)$('main').focus({preventScroll:true});ACTFOC=null;}}
 }
 // Open the exact record named in the address (#decisions/D-41, #held/H1, #ask/q-…, #content/btn-…), highlight it and move focus there.
 function openTarget(){const el=document.getElementById(OPENID);
