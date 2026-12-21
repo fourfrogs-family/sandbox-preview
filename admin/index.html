@@ -830,7 +830,7 @@ let ARC=null, ARCD={}, arcF='All', ARCFOC=null;
 const arcRefocus=()=>{if(!ARCFOC)return;const el=$(ARCFOC);ARCFOC=null;(el||$('main')).focus({preventScroll:true});};
 const ARCST={active:['Active','ok'],closing:['Closing','att'],closed:['Closed','na']};
 async function loadArcs(){ARC={loading:true};const {data,error}=await sb.rpc('admin_archives_list');ARC=error||!data?{err:error?error.message||'error':'empty'}:{list:data,at:Date.now()};if(cur==='archives'){render();arcRefocus();}}
-async function loadArc(code){ARCD[code]={loading:true};const {data,error}=await sb.rpc('admin_archive_overview',{p_code:code});ARCD[code]=error||!data?{err:error&&/not found/i.test(error.message||'')?'nf':'x'}:data;if(cur==='archives'){render();arcRefocus();}}
+async function loadArc(code){ARCD[code]={loading:true};const {data,error}=await sb.rpc('admin_archive_overview',{p_code:code});ARCD[code]=error||!data?{err:error&&/not found/i.test(error.message||'')?'nf':error&&/function|schema cache/i.test(error.message||'')?'off':'x'}:data;if(cur==='archives'){render();arcRefocus();}}
 const ago=t=>t?Math.floor((Date.now()-new Date(t))/864e5):0;
 function arcFlags(a){const f=[];
   if(a.status!=='active')return f;
@@ -873,7 +873,7 @@ function archiveV(code){
   const d=ARCD[code];
   if(!d){loadArc(code);return back+head('Family archive','',true)+box('Loading','<p class="mut" style="margin:0">Loading…</p>','w');}
   if(d.loading)return back+head('Family archive','',true)+box('Loading','<p class="mut" style="margin:0">Loading…</p>','w');
-  if(d.err)return back+head('Family archive','',true)+box(d.err==='nf'?'Not found':'Couldn’t load',`<p style="margin:0">${d.err==='nf'?`There’s no family archive with the code ${esc(code)}.`:'We couldn’t open this family. Your 2-step sign-in may have ended.'}</p>${d.err==='nf'?'':`<div class="row"><button type="button" id="arcRetry1" data-code="${esc(code)}">Try again</button></div>`}`,'w');
+  if(d.err)return back+head('Family archive','',true)+box(d.err==='nf'?'Not found':'Couldn’t load',`<p style="margin:0">${d.err==='nf'?`There’s no family archive with the code ${esc(code)}.`:d.err==='off'?'Family archives aren’t switched on for this database yet.':'We couldn’t open this family. Your 2-step sign-in may have ended.'}</p>${d.err!=='x'?'':`<div class="row"><button type="button" id="arcRetry1" data-code="${esc(code)}">Try again</button></div>`}`,'w');
   const f=d.facts||{},iv=d.invitations||{},fl=arcFlags(Object.assign({status:d.status},f));
   const person=(p,extra)=>`<a href="#accounts/${esc(p.user)}">${esc(p.name||p.email)}</a>${p.name?`<br><span class="mut">${esc(p.email)}</span>`:''}${extra||''}`;
   return back+head(d.name,`<button type="button" class="q" id="arcRefresh1" data-code="${esc(code)}">Refresh</button>`,true)+`<div class="grid">`+
@@ -1094,6 +1094,11 @@ function searchV(){
 }
 const VIEWS={search:searchV,item:()=>itemV(),accounts,requests,waitlist,health,updates,team,home,decisions,deliverables,held,ask,people,archives,content,money,platform,staff,audit:auditV,research:()=>later('Research',['Research requests','Source checks','Resource library']),orgs:()=>later('Organizations',['Organization accounts','Shared collections']),account};
 let cur='home';
+// Tables that scroll sideways get a name and keyboard focus. Re-run when Bigger text or the window size changes (06 L-ar-a).
+function labelScroll(){$('main').querySelectorAll('.scroll').forEach(d=>{const over=d.scrollWidth>d.clientWidth+1;
+  if(over){const h=d.closest('section')?.getAttribute('aria-label')||'Table';d.tabIndex=0;d.setAttribute('role','region');d.setAttribute('aria-label',h+' (scrolls sideways)');}
+  else if(d.getAttribute('role')==='region'){d.removeAttribute('tabindex');d.removeAttribute('role');d.removeAttribute('aria-label');}});}
+window.addEventListener('resize',()=>{clearTimeout(labelScroll.t);labelScroll.t=setTimeout(labelScroll,150);});
 function render(){
   if(SESSION&&Date.now()>=SESSION.ends)return endSession('time limit');
   if(cur!=='people')verified=null;
@@ -1103,7 +1108,7 @@ function render(){
   const area=cur==='item'?ITEMS[ITEM.kind].area:cur==='search'?'home':cur;
   $('main').innerHTML=allowed(area)?VIEWS[cur]():head('Not available')+box('No access',`<p style="margin:0">${esc(PREVIEW)} can’t open this area.</p>`,'w');
   rail(cur==='item'?ITEMS[ITEM.kind].area:cur);
-  $('main').querySelectorAll('.scroll').forEach(d=>{if(d.scrollWidth>d.clientWidth+1){const h=d.closest('section')?.getAttribute('aria-label')||'Table';d.tabIndex=0;d.setAttribute('role','region');d.setAttribute('aria-label',h+' (scrolls sideways)');}});
+  labelScroll();
   if(lastMsg&&$('msg')){$('msg').textContent=lastMsg;}
   if(OPENID)openTarget();
   if(cur==='accounts'&&accQ&&$('accQ'))accFind();
@@ -1202,7 +1207,7 @@ document.addEventListener('click',e=>{
     $('dlgOk').onclick=()=>{const v=$('be').value.trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){$('bmsg').textContent='Enter an email address.';return;}backup=v.replace(/^(.).*@/,'$1•••@')+' (waiting for code)';audit('Backup email added','Your sign-in',{state:'Waiting for code'});$('dlg').close();render();say('Practice only: no email was sent.');};return;}
   if(b.dataset.open){const id=b.dataset.open;setTimeout(()=>{const d=$(id);if(d){d.open=true;d.querySelector('summary').focus();}},0);}
   if(b.id==='alerts'){if(location.hash.slice(1)==='home')document.querySelector('[data-card="needs"] h2')?.scrollIntoView();else location.hash='home';}
-  if(b.id==='big'){const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);document.body.style.zoom=on?1.15:'';banner();}
+  if(b.id==='big'){const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);document.body.style.zoom=on?1.15:'';banner();labelScroll();}
 });
 document.addEventListener('input',e=>{if(e.target.id==='faqf'){FAQQ=e.target.value;FAQOPEN=null;faqRedraw();}});
 document.addEventListener('change',e=>{const t=e.target;
