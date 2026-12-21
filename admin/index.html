@@ -660,9 +660,9 @@ function holdDlg(uid){
   dialog('Keep staff notes',`<p style="margin:0 0 8px">Staff notes about this person are deleted when the account is erased. Keep them longer only when there’s a reason.</p>`+
     `<label for="hdR">Reason (required)</label><select id="hdR" class="full"><option value="">Choose a reason</option>${HOLDR.map(r=>`<option value="${r[0]}">${esc(r[1])}</option>`).join('')}</select>`+
     `<label for="hdD">For how many days? (1 to 365)</label><input id="hdD" class="full" type="number" min="1" max="365" value="90" inputmode="numeric"><p class="msg" id="amsg" role="alert"></p>`,`<button type="button" id="dlgOk">Keep the notes</button>`);
-  $('dlgOk').onclick=async()=>{const r=$('hdR').value,dd=parseInt($('hdD').value,10);
+  $('dlgOk').onclick=async()=>{const r=$('hdR').value,dd=Number($('hdD').value);
     if(!r){$('amsg').textContent='Choose a reason.';return $('hdR').focus();}
-    if(!(dd>=1&&dd<=365)){$('amsg').textContent='Choose 1 to 365 days.';return $('hdD').focus();}
+    if(!(Number.isInteger(dd)&&dd>=1&&dd<=365)){$('amsg').textContent='Choose a whole number of days, 1 to 365.';return $('hdD').focus();}
     $('dlgOk').disabled=true;const {data,error}=await sb.rpc('admin_closure_hold_notes',{p_user:uid,p_reason:r,p_days:dd});
     if(error){$('amsg').textContent=actErr(error);$('dlgOk').disabled=false;return;}
     $('dlg').close();lastMsg=`Staff notes kept until ${adate(data.until)}.`;const c=CLOS&&CLOS.map&&CLOS.map[uid];if(c){c.notes_hold_until=data.until;c.notes_hold_reason=r;}else CLOS=null;ACTFOC='actHold';render();};
