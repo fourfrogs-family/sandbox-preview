@@ -327,7 +327,7 @@ const crit = () => pending().filter(d=>d.lvl==='Critical').length + HELD.filter(
 const NAV = () => [
  ['My Desk',[['home','Home'],['decisions','Decisions',pending().length],['deliverables','Deliverables'],['held','Held up',moving().length],['updates','Updates'],['ask','Ask']]],
  ['Customers',[['accounts','Accounts'],['requests','Requests',reqOpen()],['people','People & cases'],['waitlist','Waitlist']]],
- ['Family Archives',[['archives','Archives & data']]],
+ ['Family Archives',[['archives','Family archives']]],
  ['Website',[['content','Content & site']]],
  ['Money',[['money','Money']]],
  ['Operations',[['health','Company health'],['platform','Platform'],['team','Team & access']]],
@@ -361,7 +361,7 @@ const ITEMS={
    rows:c=>[['Type',esc(c[1])],['Member',c[3].startsWith('M-')?`${esc(c[3])} <span class="mut">(open from People & cases with a reason)</span>`:esc(c[3])],['With',esc(c[4])],['Open for',esc(c[5])],['State',chip(ACTST['case/'+c[0]]||'Open','att')]],
    more:c=>box('Timeline',tbl(['When','Who','What'],[[c[5]+' ago','Member','Opened the case'],['Soon after',c[4],'Picked it up']].map(r=>r.map(esc))),'w'),
    acts:['Add a note','Reassign','Close the case']},
- job:{area:'archives',back:['archives','Archives & data'],get:k=>JOBS[+k],title:j=>j[0],
+ job:{area:'archives',back:['archives','Family archives'],get:k=>JOBS[+k],title:j=>j[0],
    rows:j=>[['State',chip(j[1],j[2])],['Result',esc(j[3])],['Evidence','Practice: saved with the job']],acts:['Run again','Ask Platform about it']},
  svc:{area:'platform',back:['platform','Platform'],get:k=>CHECKS[+k],title:c=>c.s,
    rows:c=>[['Now',chip(...c.now)],...(c.owner?[['Owner',esc(c.owner)],['Next',esc(c.next)]]:[]),['Last 7 days',nd(incOf(c,'Last 7 days'))],['Last 30 days',nd(incOf(c,'Last 30 days'))],['Last good check',esc(c.lastOk)],['Source',esc(c.src)]],
@@ -823,13 +823,77 @@ document.addEventListener('submit',async e=>{const f=e.target;
 document.addEventListener('change',e=>{if(e.target.id==='explA'){const w=$('explOW');if(w){w.hidden=!!e.target.value;if(!e.target.value)$('explO').focus();}}});
 
 // ---------- Archives & data ----------
+// ---------- Family archives (slice 2, 0045): live list and one-family overview ----------
+// Counts, roles and flags only. No titles, file names or family content (Security 01 F3).
+// Invitations show usable/used/expired/stopped, never opened or declined (FF-P50).
+let ARC=null, ARCD={}, arcF='All', ARCFOC=null;
+const arcRefocus=()=>{if(!ARCFOC)return;const el=$(ARCFOC);ARCFOC=null;(el||$('main')).focus({preventScroll:true});};
+const ARCST={active:['Active','ok'],closing:['Closing','att'],closed:['Closed','na']};
+async function loadArcs(){ARC={loading:true};const {data,error}=await sb.rpc('admin_archives_list');ARC=error||!data?{err:error?error.message||'error':'empty'}:{list:data,at:Date.now()};if(cur==='archives'){render();arcRefocus();}}
+async function loadArc(code){ARCD[code]={loading:true};const {data,error}=await sb.rpc('admin_archive_overview',{p_code:code});ARCD[code]=error||!data?{err:error&&/not found/i.test(error.message||'')?'nf':'x'}:data;if(cur==='archives'){render();arcRefocus();}}
+const ago=t=>t?Math.floor((Date.now()-new Date(t))/864e5):0;
+function arcFlags(a){const f=[];
+  if(a.status!=='active')return f;
+  if(!a.keepers)f.push(['No keeper','hi']);
+  else if(!a.co_keepers)f.push(['No backup keeper','att']);
+  if(a.keepers_no_two_step)f.push([`${a.keepers_no_two_step} keeper${a.keepers_no_two_step===1?'':'s'} without 2-step`,'att']);
+  if(a.sends_unopened&&ago(a.oldest_unopened)>=7)f.push([`Sends unopened ${ago(a.oldest_unopened)} days`,'att']);
+  if(a.open_requests)f.push([`${a.open_requests} open request${a.open_requests===1?'':'s'}`,'att']);
+  if(a.failed_files_30d)f.push([`${a.failed_files_30d} file${a.failed_files_30d===1?'':'s'} didn’t upload`,'hi']);
+  if(a.stuck_uploads)f.push([`${a.stuck_uploads} stuck upload${a.stuck_uploads===1?'':'s'}`,'att']);
+  return f;}
+const ARCFS=['All','Needs attention','No backup keeper','Closing or closed'];
+function arcMatch(a){return arcF==='All'?true:arcF==='Needs attention'?arcFlags(a).length>0:arcF==='No backup keeper'?a.status==='active'&&!a.co_keepers:a.status!=='active';}
+function practiceArchives(){const pd=' <span class="pd">Practice data</span>';
+  return box('Jobs'+pd,tbl(['Job','State','Result'],JOBS.map((j,i)=>[ilink('job',i,esc(j[0])),chip(j[1],j[2]),esc(j[3])])),'w')+
+  box('Archive tools'+pd,tbl(['Tool','State'],[['Keeper handover','1 waiting period'],['Recover one item','Ready'],['Imports','1 needs review'],['Merges (reversible)','None open'],['Duplicate accounts','1 to review'],['Retract a fact (keeps the source chain)','Ready'],['Erase (rights request, separate approval)','None open'],['Export check','Passed 6 Dec']].map(r=>[esc(r[0]),esc(r[1])])))+
+  box('Continuity'+pd,tbl(['Check','State','Source'],CONT.map(c=>[esc(c[0]),chip(c[1],c[2]),esc(c[3])])))+
+  box('Protective hiding'+pd,tbl(['Item','State'],HIDE.map(h=>[esc(h[0]),chip(h[1],h[2])])),'',`<button type="button" class="q" data-hidef="">Hide something</button>`);}
 function archives(){
-  return head('Archives & data')+`<div class="grid">`+box('Jobs',tbl(['Job','State','Result'],JOBS.map((j,i)=>[ilink('job',i,esc(j[0])),chip(j[1],j[2]),esc(j[3])])),'w')+
-  box('Archive tools',tbl(['Tool','State'],[['Keeper handover','1 waiting period'],['Recover one item','Ready'],['Imports','1 needs review'],['Merges (reversible)','None open'],['Duplicate accounts','1 to review'],['Retract a fact (keeps the source chain)','Ready'],['Erase (rights request, separate approval)','None open'],['Export check','Passed 6 Dec']].map(r=>[esc(r[0]),esc(r[1])])))+
-  box('Continuity',tbl(['Check','State','Source'],CONT.map(c=>[esc(c[0]),chip(c[1],c[2]),esc(c[3])])))+
-  box('Protective hiding',tbl(['Item','State'],HIDE.map(h=>[esc(h[0]),chip(h[1],h[2])])),'',`<button type="button" class="q" data-hidef="">Hide something</button>`)+
-  box('Archive spaces',tbl(['Archive','State','Keeper handover'],[['Frogerson example','Read-only','—'],['Lilypad family','Active','Waiting period · 9 d'],['Tadley family','Export only','Death reported · not verified']].map(r=>r.map(esc))))+`</div>`;
+  const code=(location.hash.slice(1).split('/')[1]||'').toUpperCase();OPENID=null;
+  if(/^[A-Z]{2,6}$/.test(code))return archiveV(code);
+  const refresh='<button type="button" class="q" id="arcRefresh">Refresh</button>';
+  let live;
+  if(!ARC){loadArcs();live=box('Family archives <span class="pd live">Live data</span>','<p class="mut" style="margin:0">Loading…</p>','w');}
+  else if(ARC.loading)live=box('Family archives <span class="pd live">Live data</span>','<p class="mut" style="margin:0">Loading…</p>','w');
+  else if(ARC.err)live=box('Family archives <span class="pd live">Live data</span>',`<p style="margin:0">${/function|schema cache/i.test(ARC.err)?'Family archives aren’t switched on for this database yet.':'We couldn’t check the family archives. This needs your 2-step sign-in.'}</p><div class="row"><button type="button" id="arcRetry">Try again</button></div>`,'w');
+  else{const list=ARC.list.filter(arcMatch),att=ARC.list.filter(a=>arcFlags(a).length).length;
+    live=box(`Family archives <span class="pd live">Live data</span> <span class="mut" id="arcN">${list.length} of ${ARC.list.length}</span>`,
+      `<p class="mut" style="margin:0 0 6px">${ARC.list.length} famil${ARC.list.length===1?'y':'ies'} · ${att} need${att===1?'s':''} attention · as of ${esc(fwhen(new Date(ARC.at).toISOString()))}</p>`+
+      `<div class="filters" role="group" aria-label="Show">${ARCFS.map(t=>`<button type="button" data-arcf="${t}" aria-pressed="${arcF===t}">${t}</button>`).join('')}</div>`+
+      (list.length?tbl(['Family','People','Waiting on the keeper','Needs attention'],list.map(a=>[
+        `<a href="#archives/${esc(a.code)}">${esc(a.name)}</a><br><span class="mut">${esc(a.code)} · since ${esc(adate(a.created_at))}</span>${a.status!=='active'?' '+chip(...(ARCST[a.status]||[a.status,'unk'])):''}`,
+        `${esc(a.keepers)} keeper${a.keepers===1?'':'s'} · ${esc(a.co_keepers)} co-keeper${a.co_keepers===1?'':'s'}<br><span class="mut">${esc(a.members)} member${a.members===1?'':'s'} · ${esc(a.contributors)} contributor${a.contributors===1?'':'s'}${a.invited?` · ${esc(a.invited)} invited`:''}</span>`,
+        [a.sends_unopened?`${esc(a.sends_unopened)} send${a.sends_unopened===1?'':'s'} unopened`:'',a.items_to_review?`${esc(a.items_to_review)} item${a.items_to_review===1?'':'s'} to review`:'',a.join_requests?`${esc(a.join_requests)} ask${a.join_requests===1?'':'s'} to join`:''].filter(Boolean).join('<br>')||'<span class="mut">Nothing</span>',
+        arcFlags(a).map(f=>chip(...f)).join(' ')||'<span class="mut">None</span>'])):`<p class="mut" style="margin:0">${ARC.list.length?'No families match.':'No family archives yet.'}</p>`),'w');}
+  return head('Family archives',refresh,'mixed')+`<div class="grid">`+live+practiceArchives()+`</div>`;
 }
+function archiveV(code){
+  const back=`<p class="back"><a href="#archives" data-back="1">← Back to Family archives</a></p>`;
+  const d=ARCD[code];
+  if(!d){loadArc(code);return back+head('Family archive','',true)+box('Loading','<p class="mut" style="margin:0">Loading…</p>','w');}
+  if(d.loading)return back+head('Family archive','',true)+box('Loading','<p class="mut" style="margin:0">Loading…</p>','w');
+  if(d.err)return back+head('Family archive','',true)+box(d.err==='nf'?'Not found':'Couldn’t load',`<p style="margin:0">${d.err==='nf'?`There’s no family archive with the code ${esc(code)}.`:'We couldn’t open this family. Your 2-step sign-in may have ended.'}</p>${d.err==='nf'?'':`<div class="row"><button type="button" id="arcRetry1" data-code="${esc(code)}">Try again</button></div>`}`,'w');
+  const f=d.facts||{},iv=d.invitations||{},fl=arcFlags(Object.assign({status:d.status},f));
+  const person=(p,extra)=>`<a href="#accounts/${esc(p.user)}">${esc(p.name||p.email)}</a>${p.name?`<br><span class="mut">${esc(p.email)}</span>`:''}${extra||''}`;
+  return back+head(d.name,`<button type="button" class="q" id="arcRefresh1" data-code="${esc(code)}">Refresh</button>`,true)+`<div class="grid">`+
+  box('Family',kv([['Code',esc(d.code)],['State',chip(...(ARCST[d.status]||[d.status,'unk']))+(d.closing_requested_at?` <span class="mut">closing asked ${esc(adate(d.closing_requested_at))}</span>`:'')],['Started',esc(adate(d.created_at))],
+    ['People',`${esc(f.keepers)} keeper${f.keepers===1?'':'s'} · ${esc(f.co_keepers)} co-keeper${f.co_keepers===1?'':'s'} · ${esc(f.members)} member${f.members===1?'':'s'} · ${esc(f.contributors)} contributor${f.contributors===1?'':'s'}`],
+    ['Invited, not joined',esc(f.invited)],['Guests may send things',d.guest_submissions?'Yes':'No'],['Needs attention',fl.map(x=>chip(...x)).join(' ')||'<span class="mut">Nothing</span>']]))+
+  box('Looking after this family',kv([['Backup keeper',d.backup_keeper==='co_keeper'?chip('A co-keeper','ok'):chip('None','att')],['Successor keeper',d.successor?esc(d.successor):chip('Not recorded yet','unk')],
+    ['Backups',d.backups==='unknown'?chip('Not checked from here yet','unk'):esc(d.backups)],['Payments',d.funding==='payments_off'?'Off (free launch)':esc(d.funding)]]))+
+  box(`Keepers <span class="mut">${d.keepers.length}</span>`,d.keepers.length?tbl(['Person','Role','2-step','Last signed in'],d.keepers.map(k=>[person(k),esc(ROLEN[k.role]||k.role),k.two_step?chip('On','ok'):chip('Off','att'),esc(adate(k.last_sign_in))])):`<p style="margin:0">${chip('No keeper','hi')} Nobody looks after this family right now.</p>`,'w')+
+  box('Waiting on the keeper',kv([['Sends not opened yet',f.sends_unopened?`${esc(f.sends_unopened)} <span class="mut">oldest ${esc(adate(f.oldest_unopened))}</span>`:'0'],['Items to review',esc(f.items_to_review)],['Asks to join',esc(f.join_requests)],
+    ['Files that didn’t upload (30 days)',f.failed_files_30d?chip(String(f.failed_files_30d),'hi'):'0'],['Uploads stuck over a day',f.stuck_uploads?chip(String(f.stuck_uploads),'att'):'0']]))+
+  box('Invitation codes',kv([['Can still be used',esc(iv.usable||0)],['Used',esc(iv.used||0)],['Ran out of time',esc(iv.expired||0)],['Stopped by a keeper',esc(iv.stopped||0)]])+`<p class="mut" style="margin:6px 0 0">Whether someone opened or turned down an invitation is never recorded.</p>`)+
+  box(`Contributors <span class="mut">${d.contributors.length}</span>`,d.contributors.length?tbl(['Person','Since','Sends'],d.contributors.map(c=>[person(c),esc(adate(c.since)),esc(c.sends)])):'<p class="mut" style="margin:0">None.</p>','w')+
+  box(`Open requests <span class="mut">${d.requests.length}</span>`,d.requests.length?tbl(['Request','Answer by','Status'],d.requests.map(r=>[`<a href="#requests/${esc(r.id)}">${esc(KINDR[r.kind]||r.kind)}</a>${r.confidential?' '+chip('Confidential','hi'):''}`,r.overdue?chip('Late','hi'):esc(adate(r.due_at)),chip(...(STATR[r.status]||[r.status,'unk']))])):'<p class="mut" style="margin:0">None.</p>','w')+
+  `</div><p class="mut">Counts and people only. Titles, file names and family content stay with the family.</p>`;
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||cur!=='archives')return;
+  if(b.dataset.arcf){arcF=b.dataset.arcf;render();document.querySelector(`[data-arcf="${CSS.escape(arcF)}"]`)?.focus();return;}
+  if(b.id==='arcRefresh'||b.id==='arcRetry'){ARC=null;ARCFOC='arcRefresh';render();$('arcRefresh')?.focus();return;}
+  if(b.id==='arcRefresh1'||b.id==='arcRetry1'){delete ARCD[b.dataset.code];ARCFOC='arcRefresh1';render();return;}});
 function hideDlg(){
   dialog('Hide something',`<label for="hc">Case (required)</label><select id="hc" class="full"><option value="">Choose a case</option>${CASES.map(c=>`<option>${esc(c[0])}</option>`).join('')}</select><label for="hi">What to hide</label><input id="hi" class="full"><label for="hr">Reason (required)</label><textarea id="hr"></textarea><p class="msg" id="hmsg" role="alert"></p>`,`<button type="button" id="dlgOk">Start hiding (practice)</button>`);
   $('dlgOk').onclick=()=>{if(!$('hc').value||!$('hi').value.trim()||!$('hr').value.trim()){$('hmsg').textContent='Choose a case, name the item and give a reason.';return;}
