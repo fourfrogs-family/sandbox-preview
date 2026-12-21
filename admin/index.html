@@ -168,6 +168,9 @@ button.pen:hover{color:var(--ink)}
 .faqtool{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-bottom:4px}.faqtool input{flex:1 1 220px}
 .hist{list-style:none;margin:0;padding:0;max-height:60vh;overflow:auto}.hist li{border-top:1px solid var(--line);padding:6px 0}
 .hist .a{white-space:pre-wrap;margin:2px 0}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}.tabs a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:8px;text-decoration:none;font-weight:600}.tabs a[aria-current]{background:var(--pond);border-color:var(--pond);color:light-dark(#f8f5ee,#2a1a2c)}
+.lst{list-style:none;margin:0;padding:0}.lst li{padding:6px 0;border-top:1px solid var(--line)}.lst li:first-child{border-top:0}
+.track.steps li{white-space:normal}.track.steps li::before{content:"? ";font-weight:700}.track.steps .y::before{content:"✓ "}.track.steps .x::before{content:"✗ "}
 </style>
 </head>
 <body>
@@ -300,7 +303,7 @@ const INVITES=[];
 const FROGS=[['CTO','Claude','Engineering, security, technical QA','Thread + handbook','Today','2 open'],['Strategy (CSO)','ChatGPT','Strategy and reconciliation','Handbook mailbox','Today','1 open'],['Operations (COO)','ChatGPT','Execution and dependencies','Handbook mailbox','Yesterday','3 open'],['Council','ChatGPT','Independent challenge','Handbook mailbox','Today','0 open'],['CAF','Gemini','Custody and registration','Drive to-CAF',null,'5 waiting'],['Gem Design','Gemini','Visual design','Drive',null,'No data'],['06 QA','Claude','Independent QA and accessibility','Thread','Today','1 open']];
 const UPDATES=[['Frog','CTO','Admin prototype v2.2 filed for Council','handbook 8c2d084','Today 6:50 pm'],['Frog','Strategy','Admin remap: accepted with changes','handbook 2ba44ac','Today 6:40 pm'],['Polliwog','Wheel photos','PR 31 waiting for your go','PR 31','Today 5:10 pm'],['Frog','Council','Approval-record rules for merges (C3)','handbook 758b231','Today 6:45 pm'],['Polliwog','Research newspaper','3 obituary clippings matched','research notes','Yesterday']];
 const WIDGETS=[['Users','Accounts','27','ok','Supabase auth'],['Users','Waitlist','387','ok','Waitlist sheet'],['Users','Family archives','6','ok','Database'],['Users','Signed in this week','14','ok','Supabase auth'],['GitHub','Open pull requests','4','ok','GitHub'],['GitHub','Last site build','Passing','ok','GitHub Actions'],['UptimeRobot','Website uptime, 7 days','99.6%','ok','UptimeRobot'],['Cloudflare','Edge traffic and threats','Not connected','unk','—'],['Supabase','Security advisor','0 warnings','ok','Supabase'],['Supabase','Database size','No data','unk','Not read yet'],['Google Analytics','Visitors, 7 days','No data','unk','Consent mode; not connected here'],['Apps Script','Waitlist email runs today','3 ok, 0 failed','ok','Apps Script'],['Stripe','Payments','Off (free launch)','off','—'],['Support','Open cases','3','att','Cases']];
-const ROLES = {Support:['home','people','content','account'],Safety:['home','people','account'],'Archives keeper':['home','archives','account'],Finance:['home','money','account']};
+const ROLES = {Support:['home','people','requests','content','account'],Safety:['home','people','requests','account'],'Archives keeper':['home','archives','account'],Finance:['home','money','account']};
 
 // ---------- state ----------
 const $ = id => document.getElementById(id);
@@ -322,12 +325,16 @@ const crit = () => pending().filter(d=>d.lvl==='Critical').length + HELD.filter(
 
 // ---------- navigation (B0 first, B1–B7 operations, B8–B9 later) ----------
 const NAV = () => [
- ['Desk',[['home','Home'],['decisions','Decisions',pending().length],['deliverables','Deliverables'],['held','Held up',moving().length],['updates','Updates'],['ask','Ask']]],
- ['Daily work',[['accounts','Accounts'],['people','People & cases'],['waitlist','Waitlist'],['archives','Archives & data'],['content','Content & site']]],
- ['Company',[['health','Company health'],['team','Team & access'],['money','Money'],['platform','Platform'],['staff','Insight'],['audit','Audit log']]],
- ['Later',[['research','Research',null,1],['orgs','Organizations',null,1]]],
- [null,[['account','Alerts & display']]],
+ ['My Desk',[['home','Home'],['decisions','Decisions',pending().length],['deliverables','Deliverables'],['held','Held up',moving().length],['updates','Updates'],['ask','Ask']]],
+ ['Customers',[['accounts','Accounts'],['requests','Requests',reqOpen()],['people','People & cases'],['waitlist','Waitlist']]],
+ ['Family Archives',[['archives','Archives & data']]],
+ ['Website',[['content','Content & site']]],
+ ['Money',[['money','Money']]],
+ ['Operations',[['health','Company health'],['platform','Platform'],['team','Team & access']]],
+ ['Reports',[['staff','Insight'],['audit','Audit log']]],
+ [null,[['account','Settings: alerts & display']]],
 ];
+// Seven areas (Council 20 Dec 2026). Research and Organizations open from their old links but leave the menu until their work is ready.
 const LABEL = k => (NAV().flatMap(g=>g[1]).find(i=>i[0]===k)||[0,k==='search'?'Search':k])[1];
 const allowed = k => !PREVIEW || ROLES[PREVIEW].includes(k);
 function rail(cur){const open=$('rail').classList.contains('open');const lab=(NAV().flatMap(g=>g[1]).find(i=>i[0]===cur)||[0,'Not available'])[1];const due=pending().length+moving().length;
@@ -396,8 +403,8 @@ const CARDS = {
  deliv:['Deliverables',()=>tbl(['Deliverable','Next','Moved'],DELIV.map(d=>[`<a href="#deliverables/${d.id}">${esc(d.t)}</a>`,`${esc(d.next)} <span class="mut">· ${esc(d.nextOwner)}</span>`,esc(d.moved)]))],
 };
 function home(){
-  return head('Home',`<span class="mut">Updated ${NOW}</span>${PREVIEW?'':'<button type="button" class="q" id="arrange">Arrange</button>'}`)+
-   `<div class="grid" id="homeGrid">${vis().map((k,i,a)=>box(esc(CARDS[k][0]),COLL.has(k)?'':CARDS[k][1](),k==='needs'?'w':'',k==='needs'||PREVIEW?'':`<button type="button" class="grip" data-grip="${k}" aria-label="Move ${esc(CARDS[k][0])}, position ${i+1} of ${a.length}. Arrow keys move it; Enter shows options." aria-haspopup="dialog"><svg width="14" height="20" viewBox="0 0 14 20" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="3" r="2"/><circle cx="11" cy="3" r="2"/><circle cx="3" cy="10" r="2"/><circle cx="11" cy="10" r="2"/><circle cx="3" cy="17" r="2"/><circle cx="11" cy="17" r="2"/></g></svg></button>`).replace('<section ',`<section data-card="${k}" `)).join('')}</div>`;
+  return head('Home',`<span class="mut">Updated ${NOW}</span>${PREVIEW?'':'<button type="button" class="q" id="arrange">Arrange</button>'}`,'mixed')+
+   (PREVIEW?'':`<div class="grid">${homeQ()}</div>`)+`<div class="grid" id="homeGrid">${vis().map((k,i,a)=>box(esc(CARDS[k][0]),COLL.has(k)?'':CARDS[k][1](),k==='needs'?'w':'',k==='needs'||PREVIEW?'':`<button type="button" class="grip" data-grip="${k}" aria-label="Move ${esc(CARDS[k][0])}, position ${i+1} of ${a.length}. Arrow keys move it; Enter shows options." aria-haspopup="dialog"><svg width="14" height="20" viewBox="0 0 14 20" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="3" r="2"/><circle cx="11" cy="3" r="2"/><circle cx="3" cy="10" r="2"/><circle cx="11" cy="10" r="2"/><circle cx="3" cy="17" r="2"/><circle cx="11" cy="17" r="2"/></g></svg></button>`).replace('<section ',`<section data-card="${k}" `)).join('')}</div>`;
 }
 const COLL=new Set();
 const CARDAREA={needs:'decisions',users:'people',held:'held',checks:'platform',ai:'platform',review:'decisions',mail:'ask',changed:'audit',deliv:'deliverables'};
@@ -596,6 +603,7 @@ function accounts(){
     ...Object.keys(SUGN).map(k=>[SUGN[k]+' suggested',esc(sg[k]||0)])]))+
   box('Files sent',kv([['People who sent files',esc(u.people||0)],['Times they sent',esc(u.batches||0)],['Files',esc(u.files||0)],['Items',esc(u.items||0)],
     ...['accepted','awaiting_review','needs_clarification','deferred','declined'].map(k=>[ACCST[k][0],ib[k]?chip(String(ib[k]),ACCST[k][1]):'0'])]))+
+  box('Find a receipt',`<form id="rcF" class="row"><div style="flex:1 1 180px"><label for="rcQ">Receipt code</label><input id="rcQ" class="full" autocomplete="off" maxlength="20" aria-describedby="rcM"></div><div style="align-self:flex-end"><button type="submit">Find</button></div></form><p class="mut" id="rcM" role="status" style="margin:4px 0 0">For “I sent something. Where did it go?”</p>`)+
   box(`Every account <span class="mut" id="accN">${list.length} of ${ACC.list.length}</span>`,
     `<div class="row"><div style="flex:1 1 260px"><label for="accQ">Find by name or email</label><input id="accQ" type="search" class="full" autocomplete="off" value="${esc(accQ)}"></div></div>`+
     `<div class="filters" role="group" aria-label="Show">${['All','Keepers','Family members','Contributors','Sent files','No family yet'].map(t=>`<button type="button" data-acck="${t}" aria-pressed="${accKind===t}">${t}</button>`).join('')}</div>`+
@@ -606,31 +614,34 @@ function accounts(){
 }
 function accountV(id){
   const back=`<p class="back"><a href="#accounts" data-back="1">← Back to Accounts</a></p>`;
+  let tab=location.hash.slice(1).split('/')[2]||'overview';if(!ATABS.some(t=>t[0]===tab))tab='overview';
   const d=ACCD[id];
   if(!d){loadAccount(id);return back+head('Account','',true)+box('Loading',`<p class="mut" style="margin:0">Loading…</p>`,'w');}
   if(d.loading)return back+head('Account','',true)+box('Loading',`<p class="mut" style="margin:0">Loading…</p>`,'w');
   if(d.err)return back+head('Account','',true)+box('Couldn’t load',`<p style="margin:0">Couldn’t open this account. It may have been removed, or your 2-step sign-in has ended.</p>`,'w');
   const real=/@/.test(d.email||'')&&!/\.invalid$/.test(d.email||'');
   const files=d.batches.reduce((n,b)=>n+b.items.reduce((m,i)=>m+i.files.length,0)+b.loose_files.length,0);
-  return back+head(d.display_name||d.email,`<button type="button" class="q" id="accRefresh1" data-id="${esc(id)}">Refresh</button>`,true)+`<div class="grid">`+
-  box('Account',kv([['Email',esc(d.email)],['Name',d.display_name?esc(d.display_name):'<span class="mut">Not given</span>'],['Account type',esc(d.account_type||'—')+(d.adult_attested?' · adult confirmed':'')],
+  const accB=()=>box('Account',kv([['Email',esc(d.email)],['Name',d.display_name?esc(d.display_name):'<span class="mut">Not given</span>'],['Account type',esc(d.account_type||'—')+(d.adult_attested?' · adult confirmed':'')],
     ['Joined',esc(adate(d.created_at))],['Last signed in',esc(adate(d.last_sign_in_at))],['Email confirmed',d.confirmed?'Yes':chip('No','unk')],['2-step',d.two_step?chip('On','ok'):'Off'],
     ...(d.blocked?[['Blocked',chip('Yes','hi')]]:[])])+
    `<div class="row" style="margin-top:8px"><button type="button" id="accReset" data-id="${esc(id)}" data-email="${esc(d.email)}"${real?'':' disabled'}>Send password reset</button>`+
    `<button type="button" class="q" disabled aria-describedby="accLookNote">Look as this person</button></div>`+
-   `<p class="mut" id="accLookNote" style="margin:6px 0 0">You never see or set anyone’s password. The reset email lets them choose a new one. “Look as this person” will be read-only, time-limited and logged. It opens after Security’s review.</p>`)+
-  (()=>{const rows=[...d.memberships.map(m=>[esc(m.archive_name||m.archive),`${esc(ROLEN[m.role]||m.role)} · ${esc(m.status)} since ${esc(adate(m.since))}`]),
+   `<p class="mut" id="accLookNote" style="margin:6px 0 0">You never see or set anyone’s password. The reset email lets them choose a new one. “Look as this person” will be read-only, time-limited and logged. It opens after Security’s review.</p>`);
+  const famB=()=>(()=>{const rows=[...d.memberships.map(m=>[esc(m.archive_name||m.archive),`${esc(ROLEN[m.role]||m.role)} · ${esc(m.status)} since ${esc(adate(m.since))}`]),
     ...d.contributor.map(c=>[esc(c.archive),`Contributor · ${esc(c.status)} since ${esc(adate(c.since))}`]),
     ...d.join_requests.map(j=>[esc(j.archive),`Asked to join · ${esc(j.status)} · ${esc(adate(j.sent))}`]),
     ...d.plans.map(p=>[esc(p.archive),`Plan ${esc(p.plan)} · ${esc(p.status)}${p.simulated?' (practice)':''}`])];
-    return box('Families and roles',rows.length?kv(rows):'<p class="mut" style="margin:0">Not in any family yet.</p>');})()+
-  box(`Files sent <span class="mut">${files} file${files===1?'':'s'} in ${d.batches.length} send${d.batches.length===1?'':'s'}</span>`,
+    return box('Families and roles',rows.length?kv(rows):'<p class="mut" style="margin:0">Not in any family yet.</p>');})();
+  const filesB=()=>  box(`Files sent <span class="mut">${files} file${files===1?'':'s'} in ${d.batches.length} send${d.batches.length===1?'':'s'}</span>`,
     d.batches.length?d.batches.map(b=>`<h3 style="margin:10px 0 4px">${esc(adate(b.sent))} · ${esc(b.archive)} <span class="mut">receipt ${esc(b.receipt)}${b.on_behalf_of?` · for ${esc(b.on_behalf_of)}`:''}</span></h3>`+
       (b.content_hidden?`<p class="mut" style="margin:0 0 4px">${chip('Names hidden','unk')} You’re not a keeper of this family, so titles and file names stay private. They show with the keeper’s support grant.</p>`:'')+
       tbl(['Item','Kind','Files','Review','Reviewer’s note'],b.items.map(i=>[(b.content_hidden?'<span class="mut">Hidden</span>':esc(i.title||'Untitled'))+(i.date?`<br><span class="mut">${esc(i.date)}</span>`:''),esc(KINDN[i.kind]||i.kind),
         i.files.length?i.files.map(f=>`${b.content_hidden?esc(ATYPE(f.type)):esc(f.name||'Unnamed file')} <span class="mut">${esc(f.part)}${f.page?' '+esc(f.page):''} · ${esc(asize(f.bytes))}</span>${f.status==='failed'?' '+chip('Didn’t upload','hi'):f.status==='pending'?' '+chip('Still uploading','unk'):''}${f.repeat?' '+chip('Copy of an earlier file','unk'):''}`).join('<br>'):'<span class="mut">No file</span>',
         chip(...(ACCST[i.status]||[i.status,'unk'])),i.status_note?esc(i.status_note):`<span class="mut">${b.content_hidden?'Hidden':'—'}</span>`]))+
-      (b.loose_files.length?`<p class="mut" style="margin:6px 0 0">Not yet sorted into an item: ${b.loose_files.map(f=>b.content_hidden?esc(ATYPE(f.type)):esc(f.name||'Unnamed file')).join(', ')}</p>`:'')).join(''):'<p class="mut" style="margin:0">Hasn’t sent anything yet.</p>','w')+`</div>`;
+      (b.loose_files.length?`<p class="mut" style="margin:6px 0 0">Not yet sorted into an item: ${b.loose_files.map(f=>b.content_hidden?esc(ATYPE(f.type)):esc(f.name||'Unnamed file')).join(', ')}</p>`:'')).join(''):'<p class="mut" style="margin:0">Hasn’t sent anything yet.</p>','w');
+  const sec={overview:()=>accB()+famB()+accX(id,x=>box('At a glance',kv([['Open requests',String(x.requests.filter(isOpenR).length)],['Staff notes',String(x.notes.length)],['Sends',String((x.sends||[]).length)]])+`<p style="margin:6px 0 0"><a href="#accounts/${esc(id)}/activity">What happened</a> · <a href="#accounts/${esc(id)}/roles">Explain access</a> · <a href="#accounts/${esc(id)}/cases">Cases &amp; notes</a></p>`)),
+    roles:()=>famB()+explainBox(id,d),consent:()=>accX(id,consentTab),activity:()=>accX(id,x=>activityTab(id,x))+filesB(),cases:()=>accX(id,x=>casesTab(id,x)),billing:()=>billingTab(d)};
+  return back+head(d.display_name||d.email,`<button type="button" class="q" id="accRefresh1" data-id="${esc(id)}">Refresh</button>`,true)+accTabs(id,tab)+`<div class="grid">`+sec[tab]()+`</div>`;
 }
 function resetDlg(id,email){
   dialog('Send password reset',`<p style="margin:0 0 8px">Supabase will email <b>${esc(email)}</b> a link to choose a new password. Their current password keeps working until they do.</p><p class="mut" style="margin:0">You never see the new password. This is logged.</p><p class="msg" id="rmsg" role="alert"></p>`,`<button type="button" id="dlgOk">Send the email</button>`);
@@ -651,6 +662,165 @@ function accFind(){const q=accQ.trim().toLowerCase(),rows=[...$('main').querySel
   rows.forEach(a=>{const hide=!!q&&!a.dataset.acct.includes(q);a.closest('tr').hidden=hide;if(!hide)n++;});
   if($('accN'))$('accN').textContent=`${n} of ${ACC&&ACC.list?ACC.list.length:n}`;if($('accNone'))$('accNone').hidden=n>0;}
 document.addEventListener('input',e=>{if(e.target.id!=='accQ')return;accQ=e.target.value;accFind();});
+
+// ---------- Customers slice 1 (0044, 21 Dec 2026): Requests queue, account tabs, What happened, Explain access, notes, receipt lookup ----------
+// Founder go 20 Dec 2026 ("Build slice 1 now"). Council rule: every customer problem has an owner, a next step and evidence it was resolved.
+let REQ=null, REQD={}, reqF='Open', ACCX={}, EXPL={}, RCPT='', HOMEQ=null, ME=null;
+const KINDR={access:'Send me a copy',correction:'Correct something',close_account:'Close my sign-in',deletion:'Remove my information',withdraw_consent:'Withdraw a permission',other:'Something else'};
+// Council 20 Dec: closing a sign-in and erasing information are different asks. Say what each one means before anyone acts.
+const KINDHOW={close_account:'Closing ends their sign-in only. What they added stays with the family. If they also want it removed, that is a separate “Remove my information” request.',deletion:'Removing information: before marking done, write in your note exactly what was removed, what stays (and why), and which families were affected.'};
+const STATR={received:['New','att'],verifying:['Checking it’s them','unk'],in_progress:['In progress','att'],done:['Done','ok'],refused:['Not done','na']};
+const METHODS={signed_in:'They asked while signed in to their account',account_email:'They replied from their account email',video_call:'Video call',keeper_vouched:'Their keeper vouched for them',documents:'Documents they sent',other:'Other (say how)'};
+const ACTWORDS={'admin.request_take':'Taken','admin.request_check':'Asked them to confirm it’s them','admin.request_verified':'Identity checked','admin.request_done':'Marked done','admin.request_refuse':'Marked not done','admin.request_reopen':'Reopened','admin.request_confidential':'Marked confidential','admin.request_not_confidential':'No longer confidential'};
+const CAN={sign_in:'Sign in',see_family:'See the family',add_things:'Add pictures, stories and corrections',keeper_tools:'Keeper tools (review, invite, decide who joins, edit the Wheel)',pay:'Pay or sponsor'};
+const EVW={account_created:'Account made',email_confirmed:'Confirmed their email',last_sign_in:'Last signed in',adult_confirmed:'Confirmed they’re an adult',two_step_on:'Turned on 2-step sign-in',invited:'Invited',membership_ended:'Place in the family ended',contributor_added:'Given a place to add things',contributor_stopped:'Place to add things stopped',join_asked:'Asked to join',join_approved:'Keeper said yes to joining',join_declined:'Keeper said no to joining',join_withdrawn:'Withdrew their ask to join',sent:'Sent things',keeper_opened:'Keeper opened what they sent',staff_password_reset_sent:'Staff sent a password reset email',staff_note_add:'Staff added a note',staff_note_remove:'Staff removed a note'};
+const NOTIFYK={keeper:'Waiting for them as keeper',shared:'New things shared',replies:'Answers to what they added',mysteries:'New family mysteries',calendar:'Calendar reminders',features:'New Four Frogs features'};
+const isOpenR=r=>!['done','refused'].includes(r.status);
+const dueW=r=>!isOpenR(r)?`<span class="mut">Closed ${esc(adate(r.closed_at))}</span>`:r.overdue?chip(`${Math.abs(r.days_left)} day${Math.abs(r.days_left)===1?'':'s'} late`,'hi'):r.days_left===0?chip('Due today','att'):`In ${esc(r.days_left)} day${r.days_left===1?'':'s'} <span class="mut">(${esc(adate(r.due_at))})</span>`;
+const who=r=>r.requester?`<a href="#accounts/${esc(r.requester)}/cases">${esc(r.requester_name||r.requester_email||'Account')}</a>${r.requester_name&&r.requester_email?`<br><span class="mut">${esc(r.requester_email)}</span>`:''}`:esc(r.requester_contact||'No account');
+const notOn=e=>/function|schema cache/i.test(e||'');
+const loadBox=t=>box('Loading',`<p class="mut" style="margin:0">${t}</p>`,'w');
+async function loadReqs(){REQ={loading:true};const {data,error}=await sb.rpc('admin_requests_list');REQ=error?{err:error.message||'error'}:{list:data||[],at:Date.now()};if(cur==='requests')render();else rail(cur==='item'?ITEMS[ITEM.kind].area:cur);}
+async function loadReq(id){REQD[id]={loading:true};const {data,error}=await sb.rpc('admin_request_detail',{p_id:id});REQD[id]=error||!data?{err:true}:data;if(cur==='requests')render();}
+async function loadAccX(id){ACCX[id]={loading:true};const {data,error}=await sb.rpc('admin_account_activity',{p_user:id});ACCX[id]=error||!data?{err:error?error.message||'error':'empty'}:data;if(cur==='accounts')render();}
+async function loadHome(){HOMEQ={loading:true};const {data,error}=await sb.rpc('admin_home');HOMEQ=error||!data?{err:error?error.message||'error':'empty'}:data;if(cur==='home')render();else rail(cur==='item'?ITEMS[ITEM.kind].area:cur);}
+const reqOpen=()=>HOMEQ&&HOMEQ.owe?HOMEQ.owe.open_requests:REQ&&REQ.list?REQ.list.filter(isOpenR).length:0;
+const REQFILT={Open:isOpenR,Late:r=>r.overdue,'Waiting on them':r=>r.status==='verifying',Closed:r=>!isOpenR(r),All:()=>true};
+function requests(){
+  const id=(location.hash.slice(1).split('/')[1]||'');OPENID=null;
+  const refresh='<button type="button" class="q" id="reqRefresh">Refresh</button>';
+  if(/^[0-9a-f-]{36}$/.test(id))return requestV(id);
+  if(!REQ){loadReqs();return head('Requests',refresh,true)+loadBox('Loading requests…');}
+  if(REQ.loading)return head('Requests',refresh,true)+loadBox('Loading requests…');
+  if(REQ.err)return head('Requests',refresh,true)+box('Couldn’t load',`<p style="margin:0">${notOn(REQ.err)?'Requests aren’t switched on for this database yet.':'Couldn’t load the requests. This needs your 2-step sign-in. Try Refresh.'}</p>`,'w');
+  const list=REQ.list.filter(REQFILT[reqF]);
+  return head('Requests',refresh,true)+`<p class="mut" style="margin:0 0 8px">What people asked for from My account: a copy of their information, a correction, closing their sign-in, removing information, or taking back a permission. Each one gets an answer within 30 days. Nothing is emailed from here yet: write to them from your own email. They see the status and your message on their My account page.</p>`+
+   `<div class="filters" role="group" aria-label="Show">${Object.keys(REQFILT).map(t=>`<button type="button" data-reqf="${t}" aria-pressed="${reqF===t}">${t} <span class="mut">${REQ.list.filter(REQFILT[t]).length}</span></button>`).join('')}</div>`+
+   `<div class="grid">`+box(`${esc(reqF)} <span class="mut">${list.length}</span>`,list.length?tbl(['Request','From','Answer by','Status','Who has it'],list.map(r=>[
+     `<a href="#requests/${esc(r.id)}" id="${esc(r.id)}">${esc(KINDR[r.kind]||r.kind)}</a>${r.confidential?' '+chip('Confidential','hi'):''}<br><span class="mut">Sent ${esc(adate(r.created_at))}${r.archive?' · '+esc(r.archive):''}</span>`,
+     who(r),dueW(r),chip(...(STATR[r.status]||[r.status,'unk']))+(r.verified_at?' '+chip('It’s them','ok'):''),r.owner?esc(r.owner===ME?'You':r.owner_name):'<span class="mut">Nobody yet</span>'])):`<p class="mut" style="margin:0">${reqF==='Open'?'No open requests. Nobody is waiting on you.':'None.'}</p>`,'w')+`</div>`;
+}
+function requestV(id){
+  const back=backLink('requests','Requests'), d=REQD[id];
+  if(!d){loadReq(id);return back+head('Request','',true)+loadBox('Loading…');}
+  if(d.loading)return back+head('Request','',true)+loadBox('Loading…');
+  if(d.err)return back+head('Request','',true)+box('Couldn’t load',`<p style="margin:0">Couldn’t open this request. It may not exist, or your 2-step sign-in has ended.</p>`,'w');
+  const open=isOpenR(d), mine=d.owner&&d.owner===ME, needCheck=['access','deletion','close_account','withdraw_consent'].includes(d.kind);
+  const acts=open?[!mine&&['take','Take it'],d.status!=='verifying'&&!d.verified_at&&['check','Ask them to confirm it’s them'],!d.verified_at&&['verified','Identity checked…'],['done','Mark done…'],['refuse','Can’t do it…']].filter(Boolean):[['reopen','Reopen…']];
+  acts.push([d.confidential?'not_confidential':'confidential',d.confidential?'Not confidential':'Mark confidential']);
+  return back+head(KINDR[d.kind]||d.kind,`<button type="button" class="q" id="reqRefresh1" data-id="${esc(id)}">Refresh</button>`,true)+`<div class="grid">`+
+   box('Request',kv([['From',who(d)],['Asked for',esc(KINDR[d.kind]||d.kind)+(KINDHOW[d.kind]?`<br><span class="mut">${esc(KINDHOW[d.kind])}</span>`:'')],['Their words',d.details?`<span style="white-space:pre-wrap">${esc(d.details)}</span>`:'<span class="mut">Nothing written</span>'],
+     ['Sent',esc(adate(d.created_at))],['Answer by',dueW(d)],['Status',chip(...(STATR[d.status]||[d.status,'unk']))],['Who has it',d.owner?esc(mine?'You':d.owner_name):'<span class="mut">Nobody yet</span>'],
+     ['It’s them',d.verified_at?`${chip('Checked','ok')} ${esc(METHODS[d.verify_method]||d.verify_method)} <span class="mut">· ${esc(d.verified_by_name||'')} · ${esc(adate(d.verified_at))}</span>`:needCheck?chip('Not checked yet','att'):'<span class="mut">Not checked (not needed for this kind)</span>'],
+     ...(d.archive?[['Family',esc(d.archive)]]:[]),['Confidential',d.confidential?`${chip('Yes','hi')} <span class="mut">The family’s keeper can’t see it.</span>`:'No'],
+     ...(!open?[['Message they see',d.message?esc(d.message):'<span class="mut">None</span>'],['Closed',`${esc(adate(d.closed_at))} by ${esc(d.closed_by_name||'')}`]]:[])])+
+     `<div class="row" style="margin-top:8px">${acts.map(([a,l],i)=>`<button type="button"${i?' class="q"':''} data-ract="${a}" data-id="${esc(id)}">${esc(l)}</button>`).join('')}</div>`+
+     (open&&needCheck&&!d.verified_at?`<p class="mut" style="margin:6px 0 0">A copy, closing a sign-in, removing information or a withdrawal can only be marked done after you’ve checked it’s really them.</p>`:''),'w')+
+   box('History',d.history.length?tbl(['When','Who','What'],d.history.map(h=>[esc(fwhen(h.at)),esc(h.by||''),esc(ACTWORDS[h.action]||h.action)+(h.detail&&h.detail.method?` <span class="mut">(${esc(METHODS[h.detail.method]||h.detail.method)})</span>`:'')])):'<p class="mut" style="margin:0">Nothing done yet.</p>')+
+   box('Staff notes',d.notes.length?`<ul class="lst">${d.notes.map(n=>`<li><span style="white-space:pre-wrap">${esc(n.body)}</span><br><span class="mut">${esc(n.by)} · ${esc(fwhen(n.at))}</span></li>`).join('')}</ul>`:'<p class="mut" style="margin:0">No notes. Notes are for staff only.</p>')+`</div>`;
+}
+function reqDlg(id,act){
+  const d=REQD[id];if(!d||d.loading||d.err)return;
+  const T={take:'Take it',check:'Ask them to confirm it’s them',verified:'Identity checked',done:'Mark done',refuse:'Can’t do it',reopen:'Reopen',confidential:'Mark confidential',not_confidential:'Not confidential'};
+  const body={take:`<p style="margin:0">You’ll be the person answering this request.</p>`,
+    check:`<p style="margin:0 0 6px">This marks the request as waiting on them. Nothing is sent from here: write to them from your own email and ask them to confirm.</p><label for="rn">Note for staff (optional)</label><textarea id="rn" maxlength="2000"></textarea>`,
+    verified:`<label for="rm">How did you check it’s them?</label><select id="rm" class="full"><option value="">Choose…</option>${Object.entries(METHODS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select><label for="rn">Note for staff (needed for “Other”)</label><textarea id="rn" maxlength="2000"></textarea>`,
+    done:`<label for="rn">What you did (staff only, kept as evidence)</label><textarea id="rn" maxlength="2000" aria-describedby="rnh"></textarea><p class="mut" id="rnh" style="margin:2px 0 6px">For example: which pages and copies you changed, and how you checked the result.</p><label for="rg">Message they’ll see on My account</label><textarea id="rg" maxlength="2000"></textarea>`,
+    refuse:`<label for="rn">Why (staff only)</label><textarea id="rn" maxlength="2000"></textarea><label for="rg">Message they’ll see on My account</label><textarea id="rg" maxlength="2000"></textarea>`,
+    reopen:`<label for="rn">Why are you reopening it? (staff only)</label><textarea id="rn" maxlength="2000"></textarea>`,
+    confidential:`<p style="margin:0">Use this when the request may be about the family’s keeper. The keeper won’t be able to see it. Staff still can.</p>`,
+    not_confidential:`<p style="margin:0">The family’s keeper will be able to see this request again if it names their family.</p>`}[act];
+  dialog(T[act],body+`<p class="msg" id="rqm" role="alert"></p>`,`<button type="button" id="dlgOk">${esc(T[act])}</button>`);
+  $('dlgOk').onclick=async()=>{const v=x=>$(x)?$(x).value.trim():'';const ok=$('dlgOk');
+    if(act==='verified'&&!v('rm')){$('rqm').textContent='Choose how you checked.';return $('rm').focus();}
+    if(act==='verified'&&v('rm')==='other'&&!v('rn')){$('rqm').textContent='Say how you checked.';return $('rn').focus();}
+    if(['done','refuse','reopen'].includes(act)&&!v('rn')){$('rqm').textContent=act==='reopen'?'Write why.':'Write what you did.';return $('rn').focus();}
+    if(['done','refuse'].includes(act)&&!v('rg')){$('rqm').textContent='Write the message they’ll see.';return $('rg').focus();}
+    ok.disabled=true;$('rqm').textContent='Saving…';
+    const {error}=await sb.rpc('admin_request_act',{p_id:id,p_action:act,p_note:v('rn')||null,p_message:v('rg')||null,p_method:v('rm')||null});
+    if(error){ok.disabled=false;const m=error.message||'';$('rqm').textContent=/check it is them/.test(m)?'Check it’s really them first (Identity checked).':/closed/.test(m)?'This request is already closed. Refresh to see it.':'Couldn’t save. Check your 2-step sign-in and try again.';return;}
+    $('dlg').close();delete REQD[id];REQ=null;HOMEQ=null;delete ACCX[d.requester];lastMsg=`${T[act]}: saved.`;render();loadHome();};
+}
+// ---- account tabs
+const ATABS=[['overview','Overview'],['roles','Wheels & roles'],['consent','Profiles & consent'],['activity','What happened'],['cases','Cases & notes'],['billing','Billing']];
+function accTabs(id,t){return `<nav class="tabs" aria-label="Account sections">${ATABS.map(([k,l])=>`<a href="#accounts/${esc(id)}/${k}"${k===t?' aria-current="page"':''}>${esc(l)}</a>`).join('')}</nav>`;}
+function accX(id,fn){const x=ACCX[id];if(!x){loadAccX(id);return loadBox('Loading…');}if(x.loading)return loadBox('Loading…');
+  if(x.err)return box('Couldn’t load',`<p style="margin:0">${notOn(x.err)?'This part isn’t switched on for this database yet.':'Couldn’t load this. Try Refresh.'}</p>`,'w');return fn(x);}
+function accArchives(d){return [...new Set([...d.memberships.map(m=>m.archive),...d.contributor.map(c=>c.archive),...d.join_requests.map(j=>j.archive),...d.batches.map(b=>b.archive)])].filter(Boolean);}
+function explainBox(id,d){const codes=accArchives(d), k=EXPL.cur&&EXPL.cur.id===id?EXPL.cur:null, r=k&&EXPL[id+'|'+k.code];
+  return box('Explain access',`<p class="mut" style="margin:0 0 6px">Choose a family to see what this person can do there, why, and who can change it. It shows no family content.</p>`+
+   `<form id="explF" class="row" data-id="${esc(id)}"><div style="flex:1 1 200px"><label for="explA">Family</label><select id="explA" class="full">${codes.map(c=>`<option${k&&k.code===c?' selected':''}>${esc(c)}</option>`).join('')}<option value="">Another family (type its code)…</option></select></div>`+
+   `<div style="flex:1 1 140px"${codes.length?' hidden':''} id="explOW"><label for="explO">Family code</label><input id="explO" class="full" autocomplete="off" maxlength="12"></div><div style="align-self:flex-end"><button type="submit">Explain</button></div></form>`+
+   (!r?'':r.loading?'<p class="mut">Checking…</p>':r.err?`<p class="msg">${r.err==='nf'?'No family with that code.':'Couldn’t check. Try again.'}</p>`:
+    `<h3 style="margin:10px 0 4px" id="explH" tabindex="-1">${esc(r.archive_name)} <span class="mut">(${esc(r.archive)}) · ${esc(r.role?r.role.replace(/^./,c=>c.toUpperCase()):'Not a member')}</span></h3>`+
+    tbl(['Can they…','','Why','Who can change it'],r.rows.map(x=>[esc(CAN[x.can]||x.can),x.allowed?chip('Yes','ok'):chip('No','hi'),esc(x.why),esc(x.who)]))),'w');}
+async function explain(id,code){code=(code||'').trim().toUpperCase();if(!code)return;EXPL.cur={id,code};const key=id+'|'+code;EXPL[key]={loading:true};render();
+  const {data,error}=await sb.rpc('admin_explain_access',{p_user:id,p_archive:code});EXPL[key]=error||!data?{err:error&&/not found/i.test(error.message||'')?'nf':'x'}:data;render();$('explH')?.focus();}
+function activityTab(id,x){
+  const sends=x.sends||[];
+  const step=(okc,label)=>`<li class="${okc===true?'y':okc===false?'x':'u'}">${label}</li>`;
+  return box(`Sends <span class="mut">${sends.length}</span>`,sends.length?sends.map(s=>`<section class="box w${RCPT&&s.receipt&&RCPT.toUpperCase()===s.receipt.toUpperCase()?' hit':''}" id="rc-${esc(s.receipt||'')}" aria-label="Receipt ${esc(s.receipt||'none')}" style="margin:0 0 8px"><h3 style="margin:0 0 4px">Receipt ${esc(s.receipt||'—')} <span class="mut">· ${esc(s.archive_name||s.archive)} · ${esc(s.sent?fwhen(s.sent):'not sent yet')}</span></h3>`+
+    `<ol class="track steps" aria-label="What happened to it">`+
+      step(!!s.sent,s.sent?`Received ${esc(fwhen(s.sent))}`:'Not sent yet (still a draft)')+
+      step(s.archive_active,`Went to ${esc(s.archive_name||s.archive)}${s.archive_active?'':' (this family isn’t active)'}`)+
+      step(s.files?s.files_stored===s.files:null,`Originals kept: ${esc(s.files_stored)} of ${esc(s.files)}${s.files_failed?` · ${esc(s.files_failed)} didn’t upload`:''}`)+
+      step(null,'Keeper told: not recorded (no keeper emails yet)')+
+      step(s.keeper_opened?true:s.keepers?false:null,s.keeper_opened?`Keeper opened it ${esc(fwhen(s.keeper_opened))}`:s.keepers?'Keeper hasn’t opened it yet':'This family has no keeper yet')+
+      step(s.items?s.reviewed===s.items:null,`Reviewed: ${esc(s.reviewed)} of ${esc(s.items)} item${s.items===1?'':'s'}`)+
+      step(s.accepted?true:s.declined&&s.declined===s.items?false:null,`Approved ${esc(s.accepted)} · not approved ${esc(s.declined)}`)+
+    `</ol></section>`).join(''):'<p class="mut" style="margin:0">Hasn’t sent anything.</p>','w')+
+   box('Timeline',x.events.length?tbl(['When','What','Family'],x.events.map(e=>[esc(fwhen(e.at)),esc(EVW[e.what]||(e.what.startsWith('request_')?'Asked: '+(KINDR[e.what.slice(8)]||e.what.slice(8)):e.what))+(e.what==='sent'&&e.detail?` <span class="mut">receipt ${esc(e.detail)}</span>`:/^staff_/.test(e.what)&&e.detail?` <span class="mut">${esc(e.detail)}</span>`:''),esc(e.archive||'')])):'<p class="mut" style="margin:0">Nothing yet.</p>','w')+
+   `<p class="mut" style="margin:0 0 8px;grid-column:1/-1">Not recorded yet, so not shown: keeper emails, each sign-in, emails we sent them, marketing permission.</p>`;
+}
+function consentTab(x){const c=x.consent||{}, n=c.notify||{};
+  return box('Consent',kv([['Adult',c.adult_confirmed_at?`Confirmed ${esc(adate(c.adult_confirmed_at))}`:chip('Not confirmed yet','unk')],
+    ['Marketing email',chip('Not recorded','unk')+' <span class="mut">No marketing email can go to anyone until people can say yes and unsubscribe.</span>'],
+    ['Country they gave',c.jurisdiction?esc(c.jurisdiction):'<span class="mut">Not given</span>']]))+
+   box('What they asked us to tell them',Object.keys(NOTIFYK).length?tbl(['About','How'],Object.entries(NOTIFYK).map(([k,l])=>[esc(l),esc({email:'Email',text:'Text',both:'Email and text',off:'Off'}[n[k]]||'Not chosen')])):'')+
+   `<p class="mut" style="margin:0 0 8px;grid-column:1/-1">Nothing sends yet: these are their choices for when it does. Profile claims (who they are in a family) aren’t built yet.</p>`;}
+function casesTab(id,x){return box(`Requests <span class="mut">${x.requests.length}</span>`,x.requests.length?tbl(['Request','Sent','Answer by','Status'],x.requests.map(r=>[`<a href="#requests/${esc(r.id)}">${esc(KINDR[r.kind]||r.kind)}</a>`,esc(adate(r.created_at)),dueW(r),chip(...(STATR[r.status]||[r.status,'unk']))])):'<p class="mut" style="margin:0">No requests.</p>','w')+
+  box(`Staff notes <span class="mut">${x.notes.length}</span>`,`<p class="mut" style="margin:0 0 6px">For staff only. The person and their keeper never see these.</p>`+
+   (x.notes.length?`<ul class="lst">${x.notes.map(n=>`<li><span style="white-space:pre-wrap">${esc(n.body)}</span><br><span class="mut">${esc(n.by)} · ${esc(fwhen(n.at))}${n.request?' · about a request':''}</span> <button type="button" class="t" data-noterm="${esc(n.id)}" data-id="${esc(id)}">Remove<span class="sr"> note from ${esc(fwhen(n.at))}</span></button></li>`).join('')}</ul>`:'')+
+   `<form id="noteF" data-id="${esc(id)}"><label for="noteB">Add a note</label><textarea id="noteB" maxlength="2000"></textarea><div class="row"><button type="submit">Save note</button></div><p class="msg" id="noteM" role="status"></p></form>`,'w');}
+function billingTab(d){return box('Billing',`<p style="margin:0 0 6px">Payments are off during the Family &amp; Friends preview. Paying never changes who can see or edit a family.</p>`+
+  (d.plans.length?tbl(['Family','Plan','State'],d.plans.map(p=>[esc(p.archive),esc(p.plan),esc(p.status)+(p.simulated?' (practice)':'')])):'<p class="mut" style="margin:0">No plans or payments.</p>'),'w');}
+async function findReceipt(code){code=(code||'').trim();if(!code)return;$('rcM').textContent='Looking…';
+  const {data,error}=await sb.rpc('admin_receipt_lookup',{p_code:code});
+  if(error){$('rcM').textContent=notOn(error.message)?'Receipt lookup isn’t switched on for this database yet.':'No send has that receipt.';return;}
+  RCPT=data.receipt;location.hash=`accounts/${data.user}/activity`;}
+// ---- Home: the four questions (live)
+function homeQ(){const h=HOMEQ;
+  if(!h)return '';
+  if(h.loading)return box('Today <span class="tag live">Live data</span>','<p class="mut" style="margin:0">Loading…</p>','w');
+  if(h.err)return box('Today','<p class="mut" style="margin:0">'+(notOn(h.err)?'Live counts aren’t switched on for this database yet.':'Couldn’t load today’s live counts. This is not the same as nothing waiting.')+'</p><div class="row" style="margin-top:6px"><button type="button" class="q" id="homeRetry">Try again</button></div>','w');
+  const a=h.waiting_on_me,b=h.waiting_on_others,c=h.customers_need_help,g=h.going_wrong,o=h.owe;
+  const n=(v,w,href)=>{w=Array.isArray(w)?(v===1?w[0]:w[1]):w;return v?`<a href="#${href}">${esc(v)} ${w}</a>`:`<span class="mut">0 ${w}</span>`;};
+  return box('Today <span class="tag live">Live data</span>',kv([
+    ['Who is waiting on me?',[n(a.requests_unowned,['new request nobody has taken','new requests nobody has taken'],'requests'),n(a.requests_mine,'yours','requests'),a.overdue?chip(`${a.overdue} late`,'hi'):''].filter(Boolean).join(' · ')],
+    ['Who am I waiting on?',[n(b.identity_checks,['person to confirm it’s them','people to confirm it’s them'],'requests'),n(b.join_requests,['ask to join (keepers decide)','asks to join (keepers decide)'],'accounts'),n(b.uploads_unopened,['send keepers haven’t opened','sends keepers haven’t opened'],'accounts')+(b.uploads_unopened_7d?` <span class="mut">(${esc(b.uploads_unopened_7d)} over a week)</span>`:''),n(b.items_to_review,['item waiting for review','items waiting for review'],'accounts')].join(' · ')],
+    ['Which customers need help?',[n(c.failed_files_30d,['person whose files didn’t upload (30 days)','people whose files didn’t upload (30 days)'],'accounts'),n(c.unconfirmed_2d,['hasn’t confirmed their email','haven’t confirmed their email'],'accounts'),n(c.keeper_no_two_step,['keeper without 2-step','keepers without 2-step'],'accounts'),n(c.archives_no_keeper,['family without a keeper','families without a keeper'],'archives')].join(' · ')],
+    ['Is anything going wrong?',[g.failed_files_7d?chip(`${g.failed_files_7d} file${g.failed_files_7d===1?'':'s'} failed this week`,'hi'):'<span class="mut">0 files failed this week</span>',g.stuck_uploads?chip(`${g.stuck_uploads} upload${g.stuck_uploads===1?'':'s'} stuck`,'att'):'',chip('Not connected yet: site checks, backups, email delivery','unk')].filter(Boolean).join(' · ')],
+    ['What we owe people',`${o.open_requests?`<a href="#requests">${esc(o.open_requests)} open request${o.open_requests===1?'':'s'}</a>, next answer due ${esc(adate(o.next_due))}`:'<span class="mut">No open requests</span>'} · <span class="mut">Nothing sold yet (payments are off)</span>`]]),'w');}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.reqf){reqF=b.dataset.reqf;render();return document.querySelector(`[data-reqf="${CSS.escape(reqF)}"]`)?.focus();}
+  if(b.id==='reqRefresh'){REQ=null;render();return;}
+  if(b.id==='homeRetry'){loadHome();render();return;}
+  if(b.id==='reqRefresh1'){delete REQD[b.dataset.id];render();return;}
+  if(b.dataset.ract){if(PREVIEW)return say('Preview: read only. Nothing was changed.');return reqDlg(b.dataset.id,b.dataset.ract);}
+  if(b.dataset.noterm){if(PREVIEW)return say('Preview: read only. Nothing was changed.');const id=b.dataset.id,nid=b.dataset.noterm;
+    dialog('Remove this note?','<p style="margin:0">It disappears from this page. It is kept in the record, with who removed it.</p><p class="msg" id="nrm" role="alert"></p>','<button type="button" id="dlgOk">Remove</button>');
+    $('dlgOk').onclick=async()=>{const {error}=await sb.rpc('admin_note_remove',{p_id:nid});if(error){$('nrm').textContent='Couldn’t remove it. Try again.';return;}$('dlg').close();lastMsg='Note removed.';await loadAccX(id);$('noteB')?.focus();};return;}
+  if(b.id==='rcGo')return findReceipt($('rcQ').value);});
+document.addEventListener('submit',async e=>{const f=e.target;
+  if(f.id==='explF'){e.preventDefault();return explain(f.dataset.id,$('explA').value||$('explO').value);}
+  if(f.id==='rcF'){e.preventDefault();return findReceipt($('rcQ').value);}
+  if(f.id==='noteF'){e.preventDefault();if(PREVIEW)return say('Preview: read only. Nothing was changed.');const id=f.dataset.id,t=$('noteB').value.trim();
+    if(!t){$('noteM').textContent='Write a note first.';return $('noteB').focus();}
+    const btn=f.querySelector('button');btn.disabled=true;$('noteM').textContent='Saving…';
+    const {error}=await sb.rpc('admin_note_add',{p_user:id,p_body:t});btn.disabled=false;
+    if(error){$('noteM').textContent='Couldn’t save the note. Check your 2-step sign-in and try again.';return;}
+    lastMsg='Note saved.';await loadAccX(id);$('noteB')?.focus();}});
+document.addEventListener('change',e=>{if(e.target.id==='explA'){const w=$('explOW');if(w){w.hidden=!!e.target.value;if(!e.target.value)$('explO').focus();}}});
 
 // ---------- Archives & data ----------
 function archives(){
@@ -858,7 +1028,7 @@ function searchV(){
    (q&&!hits.length?box('No matches',`<p style="margin:0">Nothing matched. Try fewer words${DESK==null||LIVEBTNS==null?', or search again once live data has loaded':''}.</p>`,'w'):
     `<div class="grid">${groups.map(g=>box(esc(g)+` <span class="mut">${hits.filter(h=>h[0]===g).length}</span>`,`<ul class="res">${hits.filter(h=>h[0]===g).map(h=>`<li><a href="#${esc(h[2].split('/').map(encodeURIComponent).join('/'))}">${esc(h[1])}</a>${TAG[h[3]]}</li>`).join('')}</ul>`,g==='Ask questions'?'w':'')).join('')}</div>`);
 }
-const VIEWS={search:searchV,item:()=>itemV(),accounts,waitlist,health,updates,team,home,decisions,deliverables,held,ask,people,archives,content,money,platform,staff,audit:auditV,research:()=>later('Research',['Research requests','Source checks','Resource library']),orgs:()=>later('Organizations',['Organization accounts','Shared collections']),account};
+const VIEWS={search:searchV,item:()=>itemV(),accounts,requests,waitlist,health,updates,team,home,decisions,deliverables,held,ask,people,archives,content,money,platform,staff,audit:auditV,research:()=>later('Research',['Research requests','Source checks','Resource library']),orgs:()=>later('Organizations',['Organization accounts','Shared collections']),account};
 let cur='home';
 function render(){
   if(SESSION&&Date.now()>=SESSION.ends)return endSession('time limit');
@@ -893,6 +1063,9 @@ const hashLabel=h=>{const d=decodeURIComponent(h);if(d.startsWith('search/'))ret
 window.addEventListener('hashchange',e=>{lastMsg='';const old=(e.oldURL.split('#')[1]||'home');
   FROM=old!==location.hash.slice(1)?{h:old,l:hashLabel(old)}:null;go();
   if(document.activeElement&&$('main').contains(document.activeElement)&&document.activeElement!==$('main'))return;
+  // Switching tabs (06 L-cu-a): keep focus on the tab you chose, not the one you left.
+  const tab=$('main').querySelector('.tabs a[aria-current]');
+  if(tab&&tab.getAttribute('href').slice(1)===location.hash.slice(1)){tab.focus({preventScroll:true});return;}
   // Coming back: put focus on the link you left from, if it is still shown.
   const back=[...$('main').querySelectorAll('a[href^="#"]')].find(a=>a.getAttribute('href').slice(1)===old&&!a.dataset.back);
   if(back){back.focus({preventScroll:true});back.scrollIntoView({block:'center'});return;}
@@ -904,8 +1077,8 @@ async function gate(){
   if(!session)return msg(`Please <a href="${CFG.home}">sign in on ${CFG.homeName}</a> first.`);
   const {data,error}=await sb.from('desk_office').select('id, name, platform, channel, note, active').eq('active',true).order('name');
   if(error||!data||!data.length)return msg(`This page is only for the founder, signed in with 2-step. <a href="${CFG.home}">Back to ${CFG.homeName}</a>.`);
-  OFFICES=data;$('gate').remove();$('top').hidden=false;$('shellBox').hidden=false;
-  banner();go();loadDesk();loadBtns();loadFaq();
+  OFFICES=data;ME=session.user&&session.user.id;$('gate').remove();$('top').hidden=false;$('shellBox').hidden=false;
+  banner();go();loadDesk();loadBtns();loadFaq();loadHome();
   sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT')location.href=CFG.home;});
 }
 gate();
