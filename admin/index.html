@@ -666,7 +666,9 @@ document.addEventListener('input',e=>{if(e.target.id!=='accQ')return;accQ=e.targ
 // ---------- Customers slice 1 (0044, 21 Dec 2026): Requests queue, account tabs, What happened, Explain access, notes, receipt lookup ----------
 // Founder go 20 Dec 2026 ("Build slice 1 now"). Council rule: every customer problem has an owner, a next step and evidence it was resolved.
 let REQ=null, REQD={}, reqF='Open', ACCX={}, EXPL={}, RCPT='', HOMEQ=null, ME=null;
-const KINDR={access:'Send me a copy',correction:'Correct something',deletion:'Close my account',withdraw_consent:'Withdraw a permission',other:'Something else'};
+const KINDR={access:'Send me a copy',correction:'Correct something',close_account:'Close my sign-in',deletion:'Remove my information',withdraw_consent:'Withdraw a permission',other:'Something else'};
+// Council 20 Dec: closing a sign-in and erasing information are different asks. Say what each one means before anyone acts.
+const KINDHOW={close_account:'Closing ends their sign-in only. What they added stays with the family. If they also want it removed, that is a separate “Remove my information” request.',deletion:'Removing information: before marking done, write in your note exactly what was removed, what stays (and why), and which families were affected.'};
 const STATR={received:['New','att'],verifying:['Checking it’s them','unk'],in_progress:['In progress','att'],done:['Done','ok'],refused:['Not done','na']};
 const METHODS={signed_in:'They asked while signed in to their account',account_email:'They replied from their account email',video_call:'Video call',keeper_vouched:'Their keeper vouched for them',documents:'Documents they sent',other:'Other (say how)'};
 const ACTWORDS={'admin.request_take':'Taken','admin.request_check':'Asked them to confirm it’s them','admin.request_verified':'Identity checked','admin.request_done':'Marked done','admin.request_refuse':'Marked not done','admin.request_reopen':'Reopened','admin.request_confidential':'Marked confidential','admin.request_not_confidential':'No longer confidential'};
@@ -692,7 +694,7 @@ function requests(){
   if(REQ.loading)return head('Requests',refresh,true)+loadBox('Loading requests…');
   if(REQ.err)return head('Requests',refresh,true)+box('Couldn’t load',`<p style="margin:0">${notOn(REQ.err)?'Requests aren’t switched on for this database yet.':'Couldn’t load the requests. This needs your 2-step sign-in. Try Refresh.'}</p>`,'w');
   const list=REQ.list.filter(REQFILT[reqF]);
-  return head('Requests',refresh,true)+`<p class="mut" style="margin:0 0 8px">What people asked for from My account: a copy of their information, a correction, closing their account, or taking back a permission. Each one gets an answer within 30 days. Nothing is emailed from here yet: write to them from your own email. They see the status and your message on their My account page.</p>`+
+  return head('Requests',refresh,true)+`<p class="mut" style="margin:0 0 8px">What people asked for from My account: a copy of their information, a correction, closing their sign-in, removing information, or taking back a permission. Each one gets an answer within 30 days. Nothing is emailed from here yet: write to them from your own email. They see the status and your message on their My account page.</p>`+
    `<div class="filters" role="group" aria-label="Show">${Object.keys(REQFILT).map(t=>`<button type="button" data-reqf="${t}" aria-pressed="${reqF===t}">${t} <span class="mut">${REQ.list.filter(REQFILT[t]).length}</span></button>`).join('')}</div>`+
    `<div class="grid">`+box(`${esc(reqF)} <span class="mut">${list.length}</span>`,list.length?tbl(['Request','From','Answer by','Status','Who has it'],list.map(r=>[
      `<a href="#requests/${esc(r.id)}" id="${esc(r.id)}">${esc(KINDR[r.kind]||r.kind)}</a>${r.confidential?' '+chip('Confidential','hi'):''}<br><span class="mut">Sent ${esc(adate(r.created_at))}${r.archive?' · '+esc(r.archive):''}</span>`,
@@ -703,17 +705,17 @@ function requestV(id){
   if(!d){loadReq(id);return back+head('Request','',true)+loadBox('Loading…');}
   if(d.loading)return back+head('Request','',true)+loadBox('Loading…');
   if(d.err)return back+head('Request','',true)+box('Couldn’t load',`<p style="margin:0">Couldn’t open this request. It may not exist, or your 2-step sign-in has ended.</p>`,'w');
-  const open=isOpenR(d), mine=d.owner&&d.owner===ME, needCheck=['access','deletion','withdraw_consent'].includes(d.kind);
+  const open=isOpenR(d), mine=d.owner&&d.owner===ME, needCheck=['access','deletion','close_account','withdraw_consent'].includes(d.kind);
   const acts=open?[!mine&&['take','Take it'],d.status!=='verifying'&&!d.verified_at&&['check','Ask them to confirm it’s them'],!d.verified_at&&['verified','Identity checked…'],['done','Mark done…'],['refuse','Can’t do it…']].filter(Boolean):[['reopen','Reopen…']];
   acts.push([d.confidential?'not_confidential':'confidential',d.confidential?'Not confidential':'Mark confidential']);
   return back+head(KINDR[d.kind]||d.kind,`<button type="button" class="q" id="reqRefresh1" data-id="${esc(id)}">Refresh</button>`,true)+`<div class="grid">`+
-   box('Request',kv([['From',who(d)],['Asked for',esc(KINDR[d.kind]||d.kind)],['Their words',d.details?`<span style="white-space:pre-wrap">${esc(d.details)}</span>`:'<span class="mut">Nothing written</span>'],
+   box('Request',kv([['From',who(d)],['Asked for',esc(KINDR[d.kind]||d.kind)+(KINDHOW[d.kind]?`<br><span class="mut">${esc(KINDHOW[d.kind])}</span>`:'')],['Their words',d.details?`<span style="white-space:pre-wrap">${esc(d.details)}</span>`:'<span class="mut">Nothing written</span>'],
      ['Sent',esc(adate(d.created_at))],['Answer by',dueW(d)],['Status',chip(...(STATR[d.status]||[d.status,'unk']))],['Who has it',d.owner?esc(mine?'You':d.owner_name):'<span class="mut">Nobody yet</span>'],
      ['It’s them',d.verified_at?`${chip('Checked','ok')} ${esc(METHODS[d.verify_method]||d.verify_method)} <span class="mut">· ${esc(d.verified_by_name||'')} · ${esc(adate(d.verified_at))}</span>`:needCheck?chip('Not checked yet','att'):'<span class="mut">Not checked (not needed for this kind)</span>'],
      ...(d.archive?[['Family',esc(d.archive)]]:[]),['Confidential',d.confidential?`${chip('Yes','hi')} <span class="mut">The family’s keeper can’t see it.</span>`:'No'],
      ...(!open?[['Message they see',d.message?esc(d.message):'<span class="mut">None</span>'],['Closed',`${esc(adate(d.closed_at))} by ${esc(d.closed_by_name||'')}`]]:[])])+
      `<div class="row" style="margin-top:8px">${acts.map(([a,l],i)=>`<button type="button"${i?' class="q"':''} data-ract="${a}" data-id="${esc(id)}">${esc(l)}</button>`).join('')}</div>`+
-     (open&&needCheck&&!d.verified_at?`<p class="mut" style="margin:6px 0 0">A copy, a deletion or a withdrawal can only be marked done after you’ve checked it’s really them.</p>`:''),'w')+
+     (open&&needCheck&&!d.verified_at?`<p class="mut" style="margin:6px 0 0">A copy, closing a sign-in, removing information or a withdrawal can only be marked done after you’ve checked it’s really them.</p>`:''),'w')+
    box('History',d.history.length?tbl(['When','Who','What'],d.history.map(h=>[esc(fwhen(h.at)),esc(h.by||''),esc(ACTWORDS[h.action]||h.action)+(h.detail&&h.detail.method?` <span class="mut">(${esc(METHODS[h.detail.method]||h.detail.method)})</span>`:'')])):'<p class="mut" style="margin:0">Nothing done yet.</p>')+
    box('Staff notes',d.notes.length?`<ul class="lst">${d.notes.map(n=>`<li><span style="white-space:pre-wrap">${esc(n.body)}</span><br><span class="mut">${esc(n.by)} · ${esc(fwhen(n.at))}</span></li>`).join('')}</ul>`:'<p class="mut" style="margin:0">No notes. Notes are for staff only.</p>')+`</div>`;
 }
@@ -790,7 +792,7 @@ async function findReceipt(code){code=(code||'').trim();if(!code)return;$('rcM')
 function homeQ(){const h=HOMEQ;
   if(!h)return '';
   if(h.loading)return box('Today <span class="tag live">Live data</span>','<p class="mut" style="margin:0">Loading…</p>','w');
-  if(h.err)return box('Today','<p class="mut" style="margin:0">'+(notOn(h.err)?'Live counts aren’t switched on for this database yet.':'Couldn’t load today’s live counts.')+'</p>','w');
+  if(h.err)return box('Today','<p class="mut" style="margin:0">'+(notOn(h.err)?'Live counts aren’t switched on for this database yet.':'Couldn’t load today’s live counts. This is not the same as nothing waiting.')+'</p><div class="row" style="margin-top:6px"><button type="button" class="q" id="homeRetry">Try again</button></div>','w');
   const a=h.waiting_on_me,b=h.waiting_on_others,c=h.customers_need_help,g=h.going_wrong,o=h.owe;
   const n=(v,w,href)=>{w=Array.isArray(w)?(v===1?w[0]:w[1]):w;return v?`<a href="#${href}">${esc(v)} ${w}</a>`:`<span class="mut">0 ${w}</span>`;};
   return box('Today <span class="tag live">Live data</span>',kv([
@@ -802,6 +804,7 @@ function homeQ(){const h=HOMEQ;
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.reqf){reqF=b.dataset.reqf;render();return document.querySelector(`[data-reqf="${CSS.escape(reqF)}"]`)?.focus();}
   if(b.id==='reqRefresh'){REQ=null;render();return;}
+  if(b.id==='homeRetry'){loadHome();render();return;}
   if(b.id==='reqRefresh1'){delete REQD[b.dataset.id];render();return;}
   if(b.dataset.ract){if(PREVIEW)return say('Preview: read only. Nothing was changed.');return reqDlg(b.dataset.id,b.dataset.ract);}
   if(b.dataset.noterm){if(PREVIEW)return say('Preview: read only. Nothing was changed.');const id=b.dataset.id,nid=b.dataset.noterm;
@@ -1060,6 +1063,9 @@ const hashLabel=h=>{const d=decodeURIComponent(h);if(d.startsWith('search/'))ret
 window.addEventListener('hashchange',e=>{lastMsg='';const old=(e.oldURL.split('#')[1]||'home');
   FROM=old!==location.hash.slice(1)?{h:old,l:hashLabel(old)}:null;go();
   if(document.activeElement&&$('main').contains(document.activeElement)&&document.activeElement!==$('main'))return;
+  // Switching tabs (06 L-cu-a): keep focus on the tab you chose, not the one you left.
+  const tab=$('main').querySelector('.tabs a[aria-current]');
+  if(tab&&tab.getAttribute('href').slice(1)===location.hash.slice(1)){tab.focus({preventScroll:true});return;}
   // Coming back: put focus on the link you left from, if it is still shown.
   const back=[...$('main').querySelectorAll('a[href^="#"]')].find(a=>a.getAttribute('href').slice(1)===old&&!a.dataset.back);
   if(back){back.focus({preventScroll:true});back.scrollIntoView({block:'center'});return;}
