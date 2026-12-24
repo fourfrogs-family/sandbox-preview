@@ -919,6 +919,10 @@ document.addEventListener('change',e=>{if(e.target.id==='explA'){const w=$('expl
 let ARC=null, ARCD={}, arcF='All', ARCFOC=null;
 const arcRefocus=()=>{if(!ARCFOC)return;const el=$(ARCFOC);ARCFOC=null;(el||$('main')).focus({preventScroll:true});};
 const ARCST={active:['Active','ok'],closing:['Closing','att'],closed:['Closed','na']};
+// Founder QC 23 Dec item 18: the family's own Wheel, opened in a new tab so this page stays where it was.
+// The family sites are the same for anyone with the family's link; this link grants nothing.
+const ARCSITE={GH:'/georgeson-hiam/wheel.html',HLA:'/harris-ledford-archive/wheel.html',MV:'/mustermann-vandersample/wheel.html'};
+const arcSite=code=>ARCSITE[code]?`<a href="${ARCSITE[code]}" target="_blank" rel="noopener" data-arc-site="${esc(code)}">Open family Wheel <span aria-hidden="true">↗</span><span class="sr"> (opens in a new tab)</span></a>`:'<span class="mut">No family site yet</span>';
 async function loadArcs(){ARC={loading:true};const {data,error}=await sb.rpc('admin_archives_list');ARC=error||!data?{err:error?error.message||'error':'empty'}:{list:data,at:Date.now()};if(cur==='archives'){render();arcRefocus();}}
 async function loadArc(code){ARCD[code]={loading:true};const {data,error}=await sb.rpc('admin_archive_overview',{p_code:code});ARCD[code]=error||!data?{err:error&&/not found/i.test(error.message||'')?'nf':error&&/function|schema cache/i.test(error.message||'')?'off':'x'}:data;if(cur==='archives'){render();arcRefocus();}}
 const ago=t=>t?Math.floor((Date.now()-new Date(t))/864e5):0;
@@ -967,7 +971,7 @@ function archiveV(code){
   const f=d.facts||{},iv=d.invitations||{},fl=arcFlags(Object.assign({status:d.status},f));
   const person=(p,extra)=>`<a href="#accounts/${esc(p.user)}">${esc(p.name||p.email)}</a>${p.name?`<br><span class="mut">${esc(p.email)}</span>`:''}${extra||''}`;
   return back+head(d.name,`<button type="button" class="q" id="arcRefresh1" data-code="${esc(code)}">Refresh</button>`,true)+`<div class="grid">`+
-  box('Family',kv([['Code',esc(d.code)],['State',chip(...(ARCST[d.status]||[d.status,'unk']))+(d.closing_requested_at?` <span class="mut">closing asked ${esc(adate(d.closing_requested_at))}</span>`:'')],['Started',esc(adate(d.created_at))],
+  box('Family',kv([['Code',esc(d.code)],['State',chip(...(ARCST[d.status]||[d.status,'unk']))+(d.closing_requested_at?` <span class="mut">closing asked ${esc(adate(d.closing_requested_at))}</span>`:'')],['Started',esc(adate(d.created_at))],['Family site',arcSite(d.code)],
     ['People',`${esc(f.keepers)} keeper${f.keepers===1?'':'s'} · ${esc(f.co_keepers)} co-keeper${f.co_keepers===1?'':'s'} · ${esc(f.members)} member${f.members===1?'':'s'} · ${esc(f.contributors)} contributor${f.contributors===1?'':'s'}`],
     ['Invited, not joined',esc(f.invited)],['Guests may send things',d.guest_submissions?'Yes':'No'],['Needs attention',fl.map(x=>chip(...x)).join(' ')||'<span class="mut">Nothing</span>']]))+
   box('Looking after this family',kv([['Backup keeper',d.backup_keeper==='co_keeper'?chip('A co-keeper','ok'):chip('None','att')],['Successor keeper',d.successor?esc(d.successor):chip('Not recorded yet','unk')],
