@@ -1048,10 +1048,15 @@ function content(){
 // Halley, 15 Dec 2026: edit the Help answers from admin; "Save, site updates itself". A save adds one row to
 // site_copy_edit (founder + 2-step only; rows are never changed, so the table is the history). The site's
 // "Site copy from admin" job publishes the latest saved text to /faq/ within about 15 minutes.
-let FAQ=null,FEDITS=null,FAQQ='',FAQOPEN=null;
+let FAQ=null,FEDITS=null,FAQQ='',FAQOPEN=null;const ABOUT='about';
 const PEN='<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zm17.7-10.2a1 1 0 0 0 0-1.42l-2.33-2.33a1 1 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
 async function loadFaq(){
   try{const r=await fetch('/faq/questions.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;FAQ=(await r.json()).questions;}catch{FAQ='err';}
+  // The About page ("Hi, I'm Halley. I built this.", Halley 25 Dec 2026: "make sure i can edit on the admin workspace")
+  // is edited here too, as the first row. Its saved item is faq/about (the table takes faq/<id> items only); the site
+  // job writes it to /about/ instead of the Help pages. Where the site has no /about/text.json the row is left out.
+  if(Array.isArray(FAQ))try{const r=await fetch('/about/text.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const a=await r.json();
+    if(a&&typeof a.title==='string'&&typeof a.body==='string')FAQ=[{id:ABOUT,q:a.title,a:a.body,sum:'',topic:'About page',url:'/about/',edit:a.edit||0}].concat(FAQ.filter(q=>q.id!==ABOUT));}}catch{}
   const {data,error}=await sb.from('site_copy_edit').select('id, item, title, body, summary, shown, why, created_at').like('item','faq/%').order('id',{ascending:false}).limit(2000);
   FEDITS=error?'err':data||[];
   if(cur==='content')render();
@@ -1066,7 +1071,13 @@ function faqRows(){
     L.push({id,url:null,topic:'',q:e.title,a:e.body,sum:e.summary||'',shown:e.shown,st:e.shown?['Saved, live in about 15 min','att']:['Hidden','off'],n:E.filter(x=>x.item===e.item).length});});
   return L;
 }
-function faqEditor(r){return `<div class="faqed" id="fe-${esc(r.id)}"><label for="feq">Question</label><input type="text" id="feq" maxlength="200" value="${esc(r.q)}">
+function faqEditor(r){if(r.id===ABOUT)return `<div class="faqed" id="fe-${esc(r.id)}"><label for="feq">Heading</label><input type="text" id="feq" maxlength="80" value="${esc(r.q)}">
+  <label for="fea">Letter</label><textarea id="fea" maxlength="4000" aria-describedby="feah">${esc(r.a)}</textarea><span class="mut" id="feah">Plain text. A blank line starts a new paragraph. An email address becomes a link. Your name and the buttons under the letter stay as they are.</span>
+  <input type="hidden" id="fes" value=""><input type="checkbox" id="fesh" checked hidden>
+  <label for="few">Note to yourself <span class="mut">(optional, never published)</span></label><input type="text" id="few" maxlength="300">
+  <p class="msg" id="fem" role="alert"></p>
+  <div class="row"><button type="button" data-faqsave="${esc(r.id)}">Save</button><button type="button" class="q" data-faqcancel="1">Cancel</button>${r.n?`<button type="button" class="t" data-faqhist="${esc(r.id)}">Earlier versions (${r.n})</button>`:''}</div></div>`;
+  return `<div class="faqed" id="fe-${esc(r.id)}"><label for="feq">Question</label><input type="text" id="feq" maxlength="200" value="${esc(r.q)}">
   <label for="fea">Answer</label><textarea id="fea" maxlength="4000" aria-describedby="feah">${esc(r.a)}</textarea><span class="mut" id="feah">Plain text. A blank line starts a new paragraph. Lines starting with “- ” become numbered steps.</span>
   <label for="fes">Card text <span class="mut">(optional)</span></label><input type="text" id="fes" maxlength="300" value="${esc(r.sum)}" aria-describedby="fesh2"><span class="mut" id="fesh2">The short line on topic cards. Empty uses the answer’s first sentence.</span>
   <label class="opt"><input type="checkbox" id="fesh"${r.shown?' checked':''}> Show on the Help page</label>
@@ -1078,14 +1089,14 @@ function faqList(){
   if(FAQ==='err')return `<p class="mut" style="margin:0">${chip('Couldn’t load the Help answers','unk')} Try Refresh.</p>`;
   if(FEDITS==='err')return `<p class="mut" style="margin:0">${chip('Editing isn’t available here','unk')} ${REAL?'Sign in again with 2-step, then Refresh.':'Help answers are edited in the real admin only.'}</p>`;
   const w=FAQQ.toLowerCase().split(/\s+/).filter(Boolean),rows=faqRows().filter(r=>w.every(x=>(r.q+' '+r.a+' '+r.topic).toLowerCase().includes(x)));
-  return `<p class="mut" style="margin:0" aria-live="polite">${rows.length} question${rows.length===1?'':'s'}</p><ul class="faql">${rows.map(r=>`<li id="faq-${esc(r.id)}"><div class="faqr"><span class="fq">${esc(r.q)}</span><button type="button" class="pen" data-faqedit="${esc(r.id)}" aria-expanded="${FAQOPEN===r.id}" aria-label="Edit: ${esc(r.q)}">${PEN}</button><span class="sp"></span><span class="ft">${esc(r.topic)}</span>${chip(...r.st)}${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">View<span class="sr"> ${esc(r.q)} on the site (opens in a new tab)</span></a>`:''}</div>${FAQOPEN===r.id?faqEditor(r):''}</li>`).join('')}</ul>`;
+  return `<p class="mut" style="margin:0" aria-live="polite">${rows.filter(r=>r.id!==ABOUT).length} question${rows.filter(r=>r.id!==ABOUT).length===1?'':'s'}</p><ul class="faql">${rows.map(r=>`<li id="faq-${esc(r.id)}"><div class="faqr"><span class="fq">${esc(r.q)}</span><button type="button" class="pen" data-faqedit="${esc(r.id)}" aria-expanded="${FAQOPEN===r.id}" aria-label="Edit: ${esc(r.q)}">${PEN}</button><span class="sp"></span><span class="ft">${esc(r.topic)}</span>${chip(...r.st)}${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">View<span class="sr"> ${esc(r.q)} on the site (opens in a new tab)</span></a>`:''}</div>${FAQOPEN===r.id?faqEditor(r):''}</li>`).join('')}</ul>`;
 }
-function faqBox(){return box('Help answers <span class="pd live">Live data</span>',`<div class="faqtool"><label class="sr" for="faqf">Find a question</label><input id="faqf" type="search" placeholder="Find a question" value="${esc(FAQQ)}" autocomplete="off"><button type="button" class="q" id="faqRefresh">Refresh</button></div><div id="faqList">${faqList()}</div>`,'w',`<a href="/faq/" target="_blank" rel="noopener">Open Help<span class="sr"> (opens in a new tab)</span> ↗</a>`);}
+function faqBox(){return box('Help answers and About page <span class="pd live">Live data</span>',`<div class="faqtool"><label class="sr" for="faqf">Find a question</label><input id="faqf" type="search" placeholder="Find a question" value="${esc(FAQQ)}" autocomplete="off"><button type="button" class="q" id="faqRefresh">Refresh</button></div><div id="faqList">${faqList()}</div>`,'w',`<a href="/faq/" target="_blank" rel="noopener">Open Help<span class="sr"> (opens in a new tab)</span> ↗</a>`);}
 function faqRedraw(){const d=$('faqList');if(d)d.innerHTML=faqList();}
 async function faqSave(id){
   const r=faqRows().find(x=>x.id===id),m=$('fem'),btn=document.querySelector(`[data-faqsave="${CSS.escape(id)}"]`);
   const q=$('feq').value.trim(),a=$('fea').value.replace(/\r\n?/g,'\n').trim(),su=$('fes').value.trim(),sh=$('fesh').checked,why=$('few').value.trim();
-  if(!q||!a){m.textContent='The question and the answer can’t be empty.';return (!q?$('feq'):$('fea')).focus();}
+  if(!q||!a){m.textContent=id===ABOUT?'The heading and the letter can’t be empty.':'The question and the answer can’t be empty.';return (!q?$('feq'):$('fea')).focus();}
   if(/[\u0000-\u0009\u000b-\u001f\u007f]/.test(q+a+su)){m.textContent='Remove the special characters (such as tabs) and try again.';return;}
   if(q===r.q&&a===r.a&&su===r.sum&&sh===r.shown){m.textContent='Nothing has changed yet.';return;}
   btn.disabled=true;btn.textContent='Saving…';
@@ -1093,7 +1104,7 @@ async function faqSave(id){
   if(error){btn.disabled=false;btn.textContent='Save';m.textContent=error.code==='42501'?'Only the founder, signed in with 2-step, can save. Nothing was saved.':'That didn’t save, and nothing changed. Try again.';return;}
   FEDITS.unshift(data);FAQOPEN=null;faqRedraw();
   const b=document.querySelector(`[data-faqedit="${CSS.escape(id)}"]`);b&&b.focus();
-  say(sh?'Saved. It goes live on the Help page within about 15 minutes.':'Saved. It comes off the Help page within about 15 minutes.');
+  say(id===ABOUT?'Saved. It goes live on the About page within about 15 minutes.':sh?'Saved. It goes live on the Help page within about 15 minutes.':'Saved. It comes off the Help page within about 15 minutes.');
 }
 function faqHist(id){
   const E=(Array.isArray(FEDITS)?FEDITS:[]).filter(e=>e.item==='faq/'+id);
