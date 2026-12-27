@@ -302,7 +302,7 @@ const INVITES=[];
 const FROGS=[['CTO','Claude','Engineering, security, technical QA','Thread + handbook','Today','2 open'],['Strategy (CSO)','ChatGPT','Strategy and reconciliation','Handbook mailbox','Today','1 open'],['Operations (COO)','ChatGPT','Execution and dependencies','Handbook mailbox','Yesterday','3 open'],['Council','ChatGPT','Independent challenge','Handbook mailbox','Today','0 open'],['CAF','Gemini','Custody and registration','Drive to-CAF',null,'5 waiting'],['Gem Design','Gemini','Visual design','Drive',null,'No data'],['06 QA','Claude','Independent QA and accessibility','Thread','Today','1 open']];
 const UPDATES=[['Frog','CTO','Admin prototype v2.2 filed for Council','handbook 8c2d084','Today 6:50 pm'],['Frog','Strategy','Admin remap: accepted with changes','handbook 2ba44ac','Today 6:40 pm'],['Polliwog','Wheel photos','PR 31 waiting for your go','PR 31','Today 5:10 pm'],['Frog','Council','Approval-record rules for merges (C3)','handbook 758b231','Today 6:45 pm'],['Polliwog','Research newspaper','3 obituary clippings matched','research notes','Yesterday']];
 const WIDGETS=[['Users','Accounts','27','ok','Supabase auth'],['Users','Waitlist','387','ok','Waitlist sheet'],['Users','Family archives','6','ok','Database'],['Users','Signed in this week','14','ok','Supabase auth'],['GitHub','Open pull requests','4','ok','GitHub'],['GitHub','Last site build','Passing','ok','GitHub Actions'],['UptimeRobot','Website uptime, 7 days','99.6%','ok','UptimeRobot'],['Cloudflare','Edge traffic and threats','Not connected','unk','—'],['Supabase','Security advisor','0 warnings','ok','Supabase'],['Supabase','Database size','No data','unk','Not read yet'],['Google Analytics','Visitors, 7 days','No data','unk','Consent mode; not connected here'],['Apps Script','Waitlist email runs today','3 ok, 0 failed','ok','Apps Script'],['Stripe','Payments','Off (free launch)','off','—'],['Support','Open cases','3','att','Cases']];
-const ROLES = {Support:['home','people','requests','content','account'],Safety:['home','people','requests','account'],'Archives keeper':['home','archives','account'],Finance:['home','money','account']};
+const ROLES = {Support:['home','people','cases','requests','content','account'],Safety:['home','people','cases','requests','account'],'Archives keeper':['home','archives','account'],Finance:['home','money','account']};
 
 // ---------- state ----------
 const $ = id => document.getElementById(id);
@@ -325,7 +325,7 @@ const crit = () => pending().filter(d=>d.lvl==='Critical').length + HELD.filter(
 // ---------- navigation (B0 first, B1–B7 operations, B8–B9 later) ----------
 const NAV = () => [
  ['My Desk',[['home','Home'],['decisions','Decisions',pending().length],['deliverables','Deliverables'],['held','Held up',moving().length],['updates','Updates'],['ask','Ask']]],
- ['Customers',[['accounts','Accounts'],['requests','Requests',reqOpen()],['people','People & cases'],['waitlist','Waitlist']]],
+ ['Customers',[['accounts','Accounts'],['requests','Requests',reqOpen()],['cases','Cases'],['waitlist','Waitlist']]],
  ['Family Archives',[['archives','Family archives']]],
  ['Website',[['content','Content & site']]],
  ['Money',[['money','Money']]],
@@ -888,7 +888,7 @@ function homeQ(){const h=HOMEQ;
     ['Which customers need help?',[n(c.failed_files_30d,['person whose files didn’t upload (30 days)','people whose files didn’t upload (30 days)'],'accounts'),n(c.unconfirmed_2d,['hasn’t confirmed their email','haven’t confirmed their email'],'accounts'),n(c.keeper_no_two_step,['keeper without 2-step','keepers without 2-step'],'accounts'),n(c.archives_no_keeper,['family without a keeper','families without a keeper'],'archives')].join(' · ')],
     ['Is anything going wrong?',[g.failed_files_7d?chip(`${g.failed_files_7d} file${g.failed_files_7d===1?'':'s'} failed this week`,'hi'):'<span class="mut">0 files failed this week</span>',g.stuck_uploads?chip(`${g.stuck_uploads} upload${g.stuck_uploads===1?'':'s'} stuck`,'att'):'',chip('Not connected yet: site checks, backups, email delivery','unk')].filter(Boolean).join(' · ')],
     ['What we owe people',`${o.open_requests?`<a href="#requests">${esc(o.open_requests)} open request${o.open_requests===1?'':'s'}</a>, next answer due ${esc(adate(o.next_due))}`:'<span class="mut">No open requests</span>'} · ${moneyOwe()}`]]),'w');}
-// "What we owe people", money half (0049). A failed read says so; it is never shown as nothing owed.
+// "What we owe people", money half (0050). A failed read says so; it is never shown as nothing owed.
 function moneyOwe(){const m=MONO;if(!m){loadMonO();return '<span class="mut">Checking payments…</span>';}if(m.loading)return '<span class="mut">Checking payments…</span>';
   if(m.err)return `<span class="mut">${notOn(m.err)?'Payments aren’t switched on for this database yet':'Couldn’t check payments'}</span>`;
   return m.owed?`<a href="#money">${esc(m.owed)} payment${m.owed===1?'':'s'} to fulfil</a>${m.overdue?' '+chip(`${m.overdue} late`,'hi'):''}${m.disputes?' '+chip(`${m.disputes} disputed`,'hi'):''}`:m.disputes?chip(`${m.disputes} disputed`,'hi'):`<span class="mut">No payments to fulfil${m.recorded?'':' (none recorded yet)'}</span>`;}
@@ -1009,8 +1009,8 @@ function archiveV(code){
   box('Family',kv([['Code',esc(d.code)],['State',chip(...(ARCST[d.status]||[d.status,'unk']))+(d.closing_requested_at?` <span class="mut">closing asked ${esc(adate(d.closing_requested_at))}</span>`:'')],['Started',esc(adate(d.created_at))],['Family site',arcSite(d.code)],
     ['People',`${esc(f.keepers)} keeper${f.keepers===1?'':'s'} · ${esc(f.co_keepers)} co-keeper${f.co_keepers===1?'':'s'} · ${esc(f.members)} member${f.members===1?'':'s'} · ${esc(f.contributors)} contributor${f.contributors===1?'':'s'}`],
     ['Invited, not joined',esc(f.invited)],['Guests may send things',d.guest_submissions?'Yes':'No'],['Needs attention',fl.map(x=>chip(...x)).join(' ')||'<span class="mut">Nothing</span>']]))+
-  box('Looking after this family',kv([['Backup keeper',d.backup_keeper==='co_keeper'?chip('A co-keeper','ok'):chip('None','att')],['Successor keeper',d.successor?esc(d.successor):chip('Not recorded yet','unk')],
-    ['Backups',d.backups==='unknown'?chip('Not checked from here yet','unk'):esc(d.backups)],['Payments',d.funding==='payments_off'?'Off (free launch)':esc(d.funding)]]))+
+  box('Looking after this family',kv([['Backup keeper',d.backup_keeper==='co_keeper'?chip('A co-keeper','ok'):chip('None','att')],['Successor keeper',succBox(d.code,d)],
+    ['Backups',d.backups==='unknown'?chip('Not checked from here yet','unk'):esc(d.backups)],['Paid for',fundBox(d.code)]]))+
   box(`Keepers <span class="mut">${d.keepers.length}</span>`,d.keepers.length?tbl(['Person','Role','2-step','Last signed in'],d.keepers.map(k=>[person(k),esc(ROLEN[k.role]||k.role),k.two_step?chip('On','ok'):chip('Off','att'),esc(adate(k.last_sign_in))])):`<p style="margin:0">${chip('No keeper','hi')} Nobody looks after this family right now.</p>`,'w')+
   box('Waiting on the keeper',kv([['Sends not opened yet',f.sends_unopened?`${esc(f.sends_unopened)} <span class="mut">oldest ${esc(adate(f.oldest_unopened))}</span>`:'0'],['Items to review',esc(f.items_to_review)],['Asks to join',esc(f.join_requests)],
     ['Files that didn’t upload (30 days)',f.failed_files_30d?chip(String(f.failed_files_30d),'hi'):'0'],['Uploads stuck over a day',f.stuck_uploads?chip(String(f.stuck_uploads),'att'):'0']]))+
@@ -1022,7 +1022,7 @@ function archiveV(code){
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||cur!=='archives')return;
   if(b.dataset.arcf){arcF=b.dataset.arcf;render();document.querySelector(`[data-arcf="${CSS.escape(arcF)}"]`)?.focus();return;}
   if(b.id==='arcRefresh'||b.id==='arcRetry'){ARC=null;ARCFOC='arcRefresh';render();$('arcRefresh')?.focus();return;}
-  if(b.id==='arcRefresh1'||b.id==='arcRetry1'){delete ARCD[b.dataset.code];ARCFOC='arcRefresh1';render();return;}
+  if(b.id==='arcRefresh1'||b.id==='arcRetry1'){delete ARCD[b.dataset.code];delete SUCC[b.dataset.code];ARCFOC='arcRefresh1';render();return;}
   if(b.dataset.va){vaLoad(b.dataset.code,b.dataset.va);return;}
   if(b.id==='vaExit'){const c=VA&&VA.code,r=VA&&VA.role;VA=null;clearTimeout(vaT);render();(document.querySelector(`[data-va="${CSS.escape(r||'')}"][data-code="${CSS.escape(c||'')}"]`)||document.querySelector('[data-va]'))?.focus();return;}});
 function hideDlg(){
@@ -1114,7 +1114,7 @@ function faqHist(id){
 }
 
 // ---------- Money ----------
-// ---------- Money (slice 4, 0049): what people paid for and what we still owe them ----------
+// ---------- Money (slice 4, 0050): what people paid for and what we still owe them ----------
 // Payments are taken by Stripe; staff record each one here once (by its Stripe id), then do what it promised.
 // Card numbers never come here. Gift and founding codes are never stored: only a hash and the last 4 (typed code is hashed in this page).
 // Paying never changes who can see or edit a family.
@@ -1132,7 +1132,7 @@ const monErr=e=>notOn(e)?'Money isn’t switched on for this database yet.':'Cou
 const monRefocus=()=>{if(!MONFOC)return;const el=document.querySelector(MONFOC);MONFOC=null;(el||$('main')).focus({preventScroll:true});};
 async function loadMonO(){MONO={loading:true};const {data,error}=await sb.rpc('admin_money_owed');MONO=error||!data?{err:error?error.message||'error':'empty'}:data;if(cur==='money'){render();monRefocus();}else if(cur==='home')render();}
 async function loadMonL(v){MONL[v]={loading:true};const {data,error}=await sb.rpc('admin_money_list',{p_view:MONVIEW[v]});MONL[v]=error?{err:error.message||'error'}:{list:data||[]};if(cur==='money'){render();monRefocus();}}
-async function loadCov(){COV={loading:true};const {data,error}=await sb.rpc('admin_coverage_list');COV=error?{err:error.message||'error'}:{list:data||[]};if(cur==='money'){render();monRefocus();}}
+async function loadCov(){COV={loading:true};const {data,error}=await sb.rpc('admin_coverage_list');COV=error?{err:error.message||'error'}:{list:data||[]};if(cur==='money'){render();monRefocus();}else if(cur==='archives')render();}
 async function loadMonD(id){MOND[id]={loading:true};const {data,error}=await sb.rpc('admin_money_order',{p_id:id});MOND[id]=error||!data?{err:true}:data;if(cur==='money'){render();monRefocus();}}
 function monReset(){MONL={};MONO=null;COV=null;MOND={};}
 function money(){
@@ -1293,6 +1293,154 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.id==='monRec'){if(PREVIEW)return say('Preview: read only. Nothing was changed.');return monRecDlg();}
   if(b.dataset.mact){if(PREVIEW)return say('Preview: read only. Nothing was changed.');return monDlg(b.dataset.id,b.dataset.mact);}
   if(b.id==='bilRetry'){delete BIL[b.dataset.id];render();return;}});
+// ---------- Cases (slice 5, 0051): Support, Safety and Privacy cases, and succession ----------
+// Staff only. A confidential case never shows to keepers (logs, counts or notices) and is resolved only by a reviewer
+// outside it: not in the family, not the person it is about, not the person who reported it.
+// A death report, an obituary or silence changes nothing by itself: staff record how they checked.
+let CASEL={}, CASED={}, caseF='Open', CASEFOC=null, SUCC={};
+const CASEK={support:'Support',correction:'Correction',copyright:'Copyright',privacy:'Privacy',safety:'Safety',harassment:'Harassment',impersonation:'Someone pretending to be someone',unwanted_tag:'Unwanted tag',keeper_dispute:'Dispute with a keeper',succession:'Succession'};
+const CASEEV={keeper_died:'A keeper died',keeper_unreachable:'A keeper can’t be reached',sponsor_died:'Someone who pays for the family died',dispute:'The family disagrees about the archive',branch_split:'A branch wants its own archive',family_leaving:'The family wants to leave',company_stopping:'If Four Frogs stops'};
+// What to do, in order. Nothing here moves keepership or deletes anything by itself.
+const CASEPLAY={keeper_died:['Check it: a death certificate, obituary or funeral home, recorded below. A report alone changes nothing.','Look at the named successor keeper (right). If there is none, a co-keeper is next.','Moving keepership is not built yet. It will need the new keeper to accept, as every keeper invitation does.','Their account stays as it is unless their family asks under Requests.'],
+  keeper_unreachable:['Try every contact we have, and record each try (Contacted).','Wait at least 30 days from the first try before any change.','Then talk to the named successor or co-keeper. Moving keepership is not built yet.'],
+  sponsor_died:['Nothing changes for the family. Time already paid for stays. A missed payment never deletes or moves anything.','Note who in the family should get receipts from now on.'],
+  dispute:['Keep it confidential. Get a reviewer outside the family.','Hear each side. Change nothing in the archive while it is open.','Write down what was agreed.'],
+  branch_split:['Ask the keeper and the branch what they want copied.','A copy for a new archive is not built yet. Nothing is removed from the original.'],
+  family_leaving:['Offer a full copy (Requests: Send me a copy).','Closing the archive is not built yet. Nothing is deleted while the case is open.'],
+  company_stopping:['Every family gets a full copy and notice first.','Write down who holds the keys and the backups.']};
+const CASEST={open:['Open','att'],waiting:['Waiting on them','unk'],resolved:['Resolved','ok']};
+const SEVN={urgent:['Urgent','hi'],high:['High','att'],normal:['Normal',''],low:['Low','']};
+const CMETH={certificate:'Death certificate',obituary:'Obituary',funeral_home:'Funeral home',family_member:'A family member we know',video_call:'Video call',photo_id:'Photo ID',known_contact:'A contact we already had',court_order:'Court order',other:'Other (say how)'};
+const CEVN={opened:'Opened',taken:'Taken',reviewer:'Reviewer set',contacted:'Contacted them',waiting:'Waiting on them',verified:'Checked',note:'Note',confidential:'Marked confidential',not_confidential:'No longer confidential',resolved:'Resolved',reopened:'Reopened'};
+const CASEVIEW={Open:'open',Mine:'mine',Support:'support',Safety:'safety',Privacy:'privacy',Succession:'succession',Resolved:'resolved'};
+const caseErr=e=>notOn(e)?'Cases aren’t switched on for this database yet.':'Couldn’t load. This needs your 2-step sign-in. Try Refresh.';
+const caseRefocus=()=>{if(!CASEFOC)return;const el=document.querySelector(CASEFOC);CASEFOC=null;(el||$('main')).focus({preventScroll:true});};
+async function loadCaseL(v){CASEL[v]={loading:true};const {data,error}=await sb.rpc('admin_cases_list',{p_view:CASEVIEW[v]});CASEL[v]=error?{err:error.message||'error'}:{list:data||[]};if(cur==='cases'){render();caseRefocus();}}
+async function loadCaseD(id){CASED[id]={loading:true};const {data,error}=await sb.rpc('admin_case_detail',{p_id:id});CASED[id]=error||!data?{err:true,inside:/part of this confidential case/.test(error&&error.message||'')}:data;if(cur==='cases'){render();caseRefocus();}}
+async function loadSucc(code){SUCC[code]={loading:true};const {data,error}=await sb.rpc('admin_archive_succession',{p_code:code});SUCC[code]=error||!data?{err:error?error.message||'error':'empty'}:data;if(cur==='archives')render();}
+const caseWho=c=>[c.about?`About <a href="#accounts/${esc(c.about)}/cases">${esc(c.about_name||'an account')}</a>`:'',c.reporter?`From <a href="#accounts/${esc(c.reporter)}/cases">${esc(c.reporter_name||'an account')}</a>`:c.reporter_contact?`From ${esc(c.reporter_contact)} <span class="mut">(no account)</span>`:''].filter(Boolean).join('<br>')||'<span class="mut">—</span>';
+const caseDue=c=>c.status==='resolved'?`<span class="mut">Resolved ${esc(adate(c.resolved_at))}</span>`:c.overdue?chip('Late','hi')+` <span class="mut">(${esc(adate(c.due_at))})</span>`:esc(adate(c.due_at));
+const caseTitle=c=>c.kind==='succession'?(CASEEV[c.event]||c.event):(CASEK[c.kind]||c.kind);
+function cases(){
+  const id=(location.hash.slice(1).split('/')[1]||'');OPENID=null;
+  if(/^[0-9a-f-]{36}$/.test(id))return caseV(id);
+  const tools='<button type="button" class="q" id="caseRefresh">Refresh</button><button type="button" id="caseNew">Open a case…</button>';
+  const L=CASEL[caseF];
+  const fl=`<div class="filters" role="group" aria-label="Show">${Object.keys(CASEVIEW).map(t=>`<button type="button" data-casef="${t}" aria-pressed="${caseF===t}">${t}</button>`).join('')}</div>`;
+  let body;
+  if(!L){loadCaseL(caseF);body='<p class="mut" style="margin:0">Loading…</p>';}
+  else if(L.loading)body='<p class="mut" style="margin:0">Loading…</p>';
+  else if(L.err)body=`<p style="margin:0">${caseErr(L.err)}</p>`;
+  else body=L.list.length?tbl(['Case','Family','Who','Due','Who has it'],L.list.map(c=>[
+    (c.redacted?`${esc(caseTitle(c))} ${chip('You’re part of it','att')}`:`<a href="#cases/${esc(c.id)}" id="c-${esc(c.id)}">${esc(caseTitle(c))}</a>`)+` ${chip(...(SEVN[c.severity]||[c.severity,'']))}${c.confidential?' '+chip('Confidential','hi'):''}<br><span class="mut">${chip(...(CASEST[c.status]||[c.status,'unk']))} · opened ${esc(adate(c.created_at))}</span>`,
+    c.archive?`<a href="#archives/${esc(c.archive)}">${esc(c.archive)}</a>`:'<span class="mut">—</span>',caseWho(c),caseDue(c),
+    (c.owner?esc(c.owner===ME?'You':c.owner_name):'<span class="mut">Nobody yet</span>')+(c.confidential?`<br><span class="mut">Reviewer: ${c.reviewer?esc(c.reviewer===ME?'You':c.reviewer_name):'none yet'}</span>`:'')])):`<p class="mut" style="margin:0">${caseF==='Open'?'No open cases.':'None.'}</p>`;
+  return head('Cases',tools,true)+`<p class="mut" style="margin:0 0 8px">Problems people bring us, by email, phone or a request. Keepers never see cases. A confidential case is resolved only by a reviewer outside it. People without an account reach us at ${esc('ribbit@fourfrogs.family')}: open a case for them here.</p>`+
+    `<div class="grid">`+box(`Cases <span class="mut" id="caseN">${esc(caseF)} ${L&&L.list?L.list.length:''}</span>`,fl+body,'w')+`</div>`;
+}
+function caseActs(d){
+  if(d.status==='resolved')return [['reopen','Reopen…'],['note','Add a note…']];
+  const a=[];if(d.owner!==ME)a.push(['take','Take it']);
+  if(d.confidential)a.push(['reviewer',d.reviewer?'Change reviewer…':'Choose a reviewer…']);
+  a.push(['contacted','Contacted them…'],['waiting','Waiting on them']);
+  if(d.kind==='succession'||['impersonation','safety'].includes(d.kind))a.push(['verified',d.verified_at?'Checked again…':'Checked…']);
+  a.push(['resolve','Resolve…'],d.confidential?['not_confidential','Not confidential…']:['confidential','Mark confidential'],['note','Add a note…']);
+  return a;
+}
+function caseV(id){
+  const back=backLink('cases','Cases'),d=CASED[id];
+  if(!d){loadCaseD(id);return back+head('Case','',true)+loadBox('Loading…');}
+  if(d.loading)return back+head('Case','',true)+loadBox('Loading…');
+  if(d.err)return back+head('Case','',true)+(d.inside?box('You’re part of this case',`<p style="margin:0">This case is confidential and you belong to the family or are named in it, so it stays closed to you. Staff outside the case handle it.</p>`,'w'):box('Couldn’t load',`<p style="margin:0">Couldn’t open this case. It may not exist, or your 2-step sign-in has ended.</p>`,'w'));
+  const outside=d.staff.filter(s=>s.outside);
+  const confNote=d.confidential?(!d.me_outside?`<p style="margin:6px 0 0">${chip('You’re part of this case','att')} You belong to this family or are named in the case, so you can’t review it.</p>`:'')+
+    (!d.reviewer?`<p class="mut" style="margin:6px 0 0">${outside.length?'Choose a reviewer from staff outside this case before it can be resolved.':'No staff member is outside this case yet, so it can’t be resolved here. Keep it open.'}</p>`:''):'';
+  const play=d.kind==='succession'&&CASEPLAY[d.event]?box('What to do',`<ol class="lst" style="padding-left:1.2em;list-style:decimal">${CASEPLAY[d.event].map(t=>`<li>${esc(t)}</li>`).join('')}</ol>`):'';
+  const fam=d.archive?box('The family',kv([['Family',`<a href="#archives/${esc(d.archive)}">${esc(d.archive_name||d.archive)}</a> <span class="mut">(${esc(d.archive)})</span>`],
+    ['Keepers',d.keepers.length?d.keepers.map(k=>`<a href="#accounts/${esc(k.user)}">${esc(k.name)}</a>`).join(', '):chip('No keeper','hi')],
+    ['Successor keeper',d.successor?`<a href="#accounts/${esc(d.successor.user)}">${esc(d.successor.name)}</a> <span class="mut">named ${esc(adate(d.successor.named_at))}</span>${d.successor.still_eligible?'':' '+chip('No longer an adult member','att')}`:chip('None named','att')]])):'';
+  return back+head(caseTitle(d),`<button type="button" class="q" id="caseRefresh1" data-id="${esc(id)}">Refresh</button>`,true)+`<div class="grid">`+
+   box('Case',kv([['Kind',esc(CASEK[d.kind]||d.kind)+(d.event?` · ${esc(CASEEV[d.event]||d.event)}`:'')],['How urgent',chip(...(SEVN[d.severity]||[d.severity,'']))],
+     ['What happened',`<span style="white-space:pre-wrap">${esc(d.summary)}</span><br><span class="mut">Staff only.</span>`],['Who',caseWho(d)],
+     ['Status',chip(...(CASEST[d.status]||[d.status,'unk']))],['Due',caseDue(d)],['Last contact',d.last_contact_at?esc(fwhen(d.last_contact_at)):'<span class="mut">Not yet</span>'],
+     ['Checked',d.verified_at?`${chip('Checked','ok')} ${esc(CMETH[d.verify_method]||d.verify_method)} <span class="mut">· ${esc(adate(d.verified_at))}</span>`:'<span class="mut">Not checked</span>'],
+     ['Confidential',d.confidential?`${chip('Yes','hi')} <span class="mut">Keepers never see it.</span>`:'No'],
+     ...(d.confidential?[['Reviewer',d.reviewer?esc(d.reviewer===ME?'You':d.reviewer_name):'<span class="mut">None yet</span>']]:[]),
+     ['Who has it',d.owner?esc(d.owner===ME?'You':d.owner_name):'<span class="mut">Nobody yet</span>']])+
+     `<div class="row" style="margin-top:8px">${caseActs(d).map(([a,l],i)=>`<button type="button"${i?' class="q"':''} data-cact="${a}" data-id="${esc(id)}">${esc(l)}</button>`).join('')}</div>`+confNote,'w')+
+   play+fam+
+   box('History',d.history.length?tbl(['When','Who','What','Note'],d.history.map(h=>[esc(fwhen(h.at)),esc(h.by||''),esc(CEVN[h.kind]||h.kind)+(h.detail&&h.detail.method?` <span class="mut">(${esc(CMETH[h.detail.method]||h.detail.method)})</span>`:''),h.note?`<span style="white-space:pre-wrap">${esc(h.note)}</span>`:'<span class="mut">—</span>'])):'<p class="mut" style="margin:0">Nothing yet.</p>','w')+`</div>`;
+}
+function caseDlg(id,act){
+  const d=CASED[id];if(!d||d.loading||d.err)return;
+  const T={take:'Take it',reviewer:'Choose a reviewer',contacted:'Contacted them',waiting:'Waiting on them',verified:'Checked',note:'Add a note',confidential:'Mark confidential',not_confidential:'Not confidential',resolve:'Resolve',reopen:'Reopen'};
+  const note=(l,req)=>`<label for="cn">${esc(l)}${req?'':' (optional)'}</label><textarea id="cn" maxlength="2000"></textarea>`;
+  const out=d.staff.filter(s=>s.outside);
+  const body={take:'<p style="margin:0">You’ll be the person handling this case.</p>',
+    reviewer:out.length?`<label for="cr">Reviewer</label><select id="cr" class="full"><option value="">Choose…</option>${out.map(s=>`<option value="${esc(s.user)}">${esc(s.user===ME?'You':s.name)}</option>`).join('')}</select><p class="mut" style="margin:2px 0 6px">Only staff outside this case are listed: not in the family, not the person it’s about, not the person who reported it.</p>`:'<p style="margin:0">No staff member is outside this case yet. Keep it open until there is one.</p>',
+    contacted:note('What you told them or heard (staff only)',0),waiting:'<p style="margin:0">Marks the case as waiting for them to reply.</p>',
+    verified:`<label for="cm">How did you check?</label><select id="cm" class="full"><option value="">Choose…</option>${Object.entries(CMETH).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select>`+note('What you saw (staff only)',1),
+    note:note('Note (staff only)',1),confidential:'<p style="margin:0">Use this when the case may be about the family’s keeper, or someone’s safety. Only a reviewer outside the case can resolve it.</p>',
+    not_confidential:note('Why it no longer needs to be confidential (staff only)',1),
+    resolve:note('What was done (staff only, kept as evidence)',1),reopen:note('Why you’re reopening it (staff only)',1)}[act];
+  dialog(T[act],body+`<p class="msg" id="cmm" role="alert"></p>`,act==='reviewer'&&!out.length?'':`<button type="button" id="dlgOk">${esc(T[act])}</button>`);
+  if(!$('dlgOk'))return;
+  $('dlgOk').onclick=async()=>{const v=x=>$(x)?$(x).value.trim():'';const ok=$('dlgOk'),m=$('cmm'),args={};
+    if(v('cn'))args.note=v('cn');
+    if(act==='reviewer'){if(!v('cr')){m.textContent='Choose a reviewer.';return $('cr').focus();}args.user=v('cr');}
+    if(act==='verified'){if(!v('cm')){m.textContent='Choose how you checked.';return $('cm').focus();}args.method=v('cm');}
+    if(['verified','note','not_confidential','resolve','reopen'].includes(act)&&!args.note){m.textContent='Write a note.';return $('cn').focus();}
+    ok.disabled=true;m.textContent='Saving…';
+    const {error}=await sb.rpc('admin_case_act',{p_id:id,p_action:act,p_args:args});
+    if(error){ok.disabled=false;const e=error.message||'';m.textContent=/needs a reviewer/.test(e)?'A confidential case needs a reviewer outside it first.':/only the reviewer/.test(e)?'Only the reviewer can do that.':/outside/.test(e)?'That has to be someone outside this case.':/reopen it first/.test(e)?'This case is resolved. Reopen it first.':'Couldn’t save. Check your 2-step sign-in and try again.';return;}
+    $('dlg').close();delete CASED[id];CASEL={};lastMsg=`${T[act]}: saved.`;CASEFOC=`[data-cact="${CSS.escape(act)}"]`;render();};
+}
+function caseNewDlg(){
+  dialog('Open a case',`<label for="nk">What kind of case</label><select id="nk" class="full"><option value="">Choose…</option>${Object.entries(CASEK).map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join('')}</select>
+   <div id="neW" hidden><label for="ne">What happened to the family</label><select id="ne" class="full"><option value="">Choose…</option>${Object.entries(CASEEV).map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join('')}</select></div>
+   <label for="ns">How urgent</label><select id="ns" class="full"><option value="normal">Normal (a week)</option><option value="urgent">Urgent (a day)</option><option value="high">High (2 days)</option><option value="low">Low (2 weeks)</option></select>
+   <label for="nt">What happened (staff only)</label><textarea id="nt" maxlength="2000"></textarea>
+   <label for="na">Family code (optional)</label><input id="na" type="text" autocomplete="off" class="full">
+   <label for="nab">About someone with an account: their email (optional)</label><input id="nab" type="email" autocomplete="off" class="full">
+   <label for="nr">Who told us: their email on Four Frogs (optional)</label><input id="nr" type="email" autocomplete="off" class="full">
+   <label for="nc">Or how to reach them, if they have no account (optional)</label><input id="nc" type="text" autocomplete="off" class="full">
+   <label class="chk" style="font-weight:400;display:flex;gap:8px;align-items:center"><input type="checkbox" id="nconf"> Confidential (keepers never see cases; this also needs an outside reviewer to resolve it)</label>
+   <p class="msg" id="nm" role="alert"></p>`,'<button type="button" id="dlgOk">Open the case</button>');
+  const kinds=['safety','harassment','impersonation','keeper_dispute'];
+  $('nk').onchange=()=>{$('neW').hidden=$('nk').value!=='succession';$('nconf').checked=kinds.includes($('nk').value);};
+  $('ne').onchange=()=>{if($('ne').value==='dispute')$('nconf').checked=true;};
+  if(!ACC)loadAccounts();
+  $('dlgOk').onclick=async()=>{const v=x=>$(x).value.trim(),m=$('nm'),ok=$('dlgOk');
+    if(!v('nk')){m.textContent='Choose what kind of case.';return $('nk').focus();}
+    if(v('nk')==='succession'&&!v('ne')){m.textContent='Choose what happened to the family.';return $('ne').focus();}
+    if(!v('nt')){m.textContent='Write what happened.';return $('nt').focus();}
+    if(v('nk')==='succession'&&v('ne')!=='company_stopping'&&!v('na')){m.textContent='Type the family code.';return $('na').focus();}
+    if(v('na')&&!/^[A-Za-z]{2,6}$/.test(v('na'))){m.textContent='Check the family code.';return $('na').focus();}
+    const find=e=>(ACC&&ACC.list||[]).find(x=>(x.email||'').toLowerCase()===e.toLowerCase());
+    if((v('nab')||v('nr'))&&(!ACC||ACC.loading)){m.textContent='Still loading accounts. Try again in a moment.';return;}
+    const ab=v('nab')?find(v('nab')):null,rp=v('nr')?find(v('nr')):null;
+    if(v('nab')&&!ab){m.textContent='No account has that email.';return $('nab').focus();}
+    if(v('nr')&&!rp){m.textContent='No account has that email. Use “how to reach them” instead.';return $('nr').focus();}
+    ok.disabled=true;m.textContent='Saving…';
+    const {data,error}=await sb.rpc('admin_case_open',{p_kind:v('nk'),p_summary:v('nt'),p_severity:v('ns'),p_archive_code:v('na')||null,p_about:ab?ab.id:null,p_reporter:rp?rp.id:null,p_contact:v('nc')||null,p_confidential:$('nconf').checked,p_event:v('nk')==='succession'?v('ne'):null});
+    if(error){ok.disabled=false;const e=error.message||'';m.textContent=/no family/.test(e)?'No family has that code.':/name the family/.test(e)?'Type the family code.':'Couldn’t save. Check your 2-step sign-in and try again.';return;}
+    $('dlg').close();CASEL={};location.hash='cases/'+data.id;setTimeout(()=>say('Case opened.'),60);};
+}
+function succBox(code,d){const s=SUCC[code];let v;
+  if(!s){loadSucc(code);v='<span class="mut">Checking…</span>';}
+  else if(s.loading)v='<span class="mut">Checking…</span>';
+  else if(s.err)v=`<span class="mut">${notOn(s.err)?'Not switched on for this database yet':'Couldn’t check'}</span>`;
+  else v=(s.successor?`<a href="#accounts/${esc(s.successor.user)}">${esc(s.successor.name)}</a> <span class="mut">named by the keeper ${esc(adate(s.successor.named_at))}</span>${s.successor.still_eligible?'':' '+chip('No longer an adult member','att')}`:chip('None named','att')+' <span class="mut">The keeper names one in My account.</span>')+
+    (s.open_succession&&s.open_succession.length?'<br>'+s.open_succession.map(c=>`<a href="#cases/${esc(c.id)}">${esc(CASEEV[c.event]||c.event)}</a> ${chip('Open','att')}`).join('<br>'):'');
+  return v;}
+function fundBox(code){if(!COV){loadCov();return '<span class="mut">Checking…</span>';}if(COV.loading)return '<span class="mut">Checking…</span>';if(COV.err)return '<span class="mut">Couldn’t check</span>';
+  const c=COV.list.find(x=>x.archive===code);return c?`Paid through ${esc(ddate(c.funded_through))}${c.lapsed?' '+chip('Ended','att'):''} <span class="mut">· <a href="#money">Money</a></span>`:'<span class="mut">No time paid for yet</span>';}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.casef){caseF=b.dataset.casef;CASEFOC=`[data-casef="${CSS.escape(caseF)}"]`;render();document.querySelector(CASEFOC)?.focus({preventScroll:true});if(CASEL[caseF]&&!CASEL[caseF].loading)CASEFOC=null;return;}
+  if(b.id==='caseRefresh'){CASEL={};CASEFOC='#caseRefresh';render();return;}
+  if(b.id==='caseRefresh1'){delete CASED[b.dataset.id];CASEFOC='#caseRefresh1';render();return;}
+  if(b.id==='caseNew'){if(PREVIEW)return say('Preview: read only. Nothing was changed.');return caseNewDlg();}
+  if(b.dataset.cact){if(PREVIEW)return say('Preview: read only. Nothing was changed.');return caseDlg(b.dataset.id,b.dataset.cact);}});
 // Account Billing tab: this person's payments (admin_money_list by payer).
 let BIL={};
 async function loadBil(id){BIL[id]={loading:true};const {data,error}=await sb.rpc('admin_money_list',{p_view:'all',p_payer:id});BIL[id]=error?{err:error.message||'error'}:{list:data||[]};if(cur==='accounts')render();}
@@ -1421,7 +1569,7 @@ function searchV(){
    (q&&!hits.length?box('No matches',`<p style="margin:0">Nothing matched. Try fewer words${DESK==null||LIVEBTNS==null?', or search again once live data has loaded':''}.</p>`,'w'):
     `<div class="grid">${groups.map(g=>box(esc(g)+` <span class="mut">${hits.filter(h=>h[0]===g).length}</span>`,`<ul class="res">${hits.filter(h=>h[0]===g).map(h=>`<li><a href="#${esc(h[2].split('/').map(encodeURIComponent).join('/'))}">${esc(h[1])}</a>${TAG[h[3]]}</li>`).join('')}</ul>`,g==='Ask questions'?'w':'')).join('')}</div>`);
 }
-const VIEWS={search:searchV,item:()=>itemV(),accounts,requests,waitlist,health,updates,team,home,decisions,deliverables,held,ask,people,archives,content,money,platform,staff,audit:auditV,research:()=>later('Research',['Research requests','Source checks','Resource library']),orgs:()=>later('Organizations',['Organization accounts','Shared collections']),account};
+const VIEWS={search:searchV,item:()=>itemV(),cases,accounts,requests,waitlist,health,updates,team,home,decisions,deliverables,held,ask,people,archives,content,money,platform,staff,audit:auditV,research:()=>later('Research',['Research requests','Source checks','Resource library']),orgs:()=>later('Organizations',['Organization accounts','Shared collections']),account};
 let cur='home';
 // Tables that scroll sideways get a name and keyboard focus. Re-run when Bigger text or the window size changes (06 L-ar-a).
 function labelScroll(){$('main').querySelectorAll('.scroll').forEach(d=>{const over=d.scrollWidth>d.clientWidth+1;
