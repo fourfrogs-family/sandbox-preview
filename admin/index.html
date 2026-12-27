@@ -288,7 +288,6 @@ const BTNPLACE={'home-login':['/','Top bar, beside the logo'],'home-waitlist':['
  'hello-archive':['/hello/','Example archive box'],'hello-feedback':['/hello/','End of the page'],'hello-waitlist':['/hello/','End of the page',1]};
 const BTN_SHEET='https://docs.google.com/spreadsheets/d/1lsKkPibjVvsMmorHdBespOLavyXGfIU6p377CyG_2hA/edit';
 const HELP = [['Lost email and 2-step','Help answer','Review','att','Counsel'],['When someone dies','Help answer','Ready','ok','Support'],['Family history societies','Resource','Later','off','Research']];
-const MONEY = [['Payments taken','Off (free launch)',null],['Revenue this month','Not connected','unk'],['Costs this month','Not connected','unk'],['Spend without approval','No data','unk'],['Reserves','Not set','unk']];
 const RELS = [['Compact admin','PR 10','0e04023','0e04023','QA passed','Deployed','Not checked live'],['Staff tab','PR 9','09bc34e','09bc34e','QA passed','Deployed','Checked live · QA 11 Dec']];
 const VENDORS = [['Live site','https://fourfrogs.family/'],['GitHub','https://github.com/fourfrogs-family'],['Frog mailbox','https://github.com/fourfrogs-family/engineering-handbook'],['Cloudflare','https://dash.cloudflare.com/'],['UptimeRobot','https://dashboard.uptimerobot.com/monitors'],['Supabase sandbox','https://supabase.com/dashboard/project/dnjxgiwamvvvcgoxjvxo'],['Security warnings','https://supabase.com/dashboard/project/dnjxgiwamvvvcgoxjvxo/advisors/security'],['Google Admin','https://admin.google.com/'],['Drive','https://drive.google.com/'],['Apps Script runs','https://script.google.com/home/executions'],['Tester page',REAL?'/sandbox-preview/':'../']].concat(REAL?[['Supabase real database','https://supabase.com/dashboard/project/nxxbizvubhudwqahkgbg'],['Real database warnings','https://supabase.com/dashboard/project/nxxbizvubhudwqahkgbg/advisors/security']]:[]);
 const STAFF = [['Pip Lilypad','Support','Cases, accounts','Reviewed 1 Dec','Active'],['Moss Tadley','Safety','Cases','Reviewed 1 Dec','Active'],['Reed Bullfrog','Support','Cases','Due now','Leaving: 41 open cases to transfer']];
@@ -640,7 +639,7 @@ function accountV(id){
         chip(...(ACCST[i.status]||[i.status,'unk'])),i.status_note?esc(i.status_note):`<span class="mut">${b.content_hidden?'Hidden':'—'}</span>`]))+
       (b.loose_files.length?`<p class="mut" style="margin:6px 0 0">Not yet sorted into an item: ${b.loose_files.map(f=>b.content_hidden?esc(ATYPE(f.type)):esc(f.name||'Unnamed file')).join(', ')}</p>`:'')).join(''):'<p class="mut" style="margin:0">Hasn’t sent anything yet.</p>','w');
   const sec={overview:()=>accB()+actionsB(id,d)+famB()+accX(id,x=>box('At a glance',kv([['Open requests',String(x.requests.filter(isOpenR).length)],['Staff notes',String(x.notes.length)],['Sends',String((x.sends||[]).length)]])+`<p style="margin:6px 0 0"><a href="#accounts/${esc(id)}/activity">What happened</a> · <a href="#accounts/${esc(id)}/roles">Explain access</a> · <a href="#accounts/${esc(id)}/cases">Cases &amp; notes</a></p>`)),
-    roles:()=>famB()+explainBox(id,d),consent:()=>accX(id,consentTab),activity:()=>accX(id,x=>activityTab(id,x))+filesB(),cases:()=>accX(id,x=>casesTab(id,x)),billing:()=>billingTab(d)};
+    roles:()=>famB()+explainBox(id,d),consent:()=>accX(id,consentTab),activity:()=>accX(id,x=>activityTab(id,x))+filesB(),cases:()=>accX(id,x=>casesTab(id,x)),billing:()=>billingTab(id)};
   return back+head(d.display_name||d.email,`<button type="button" class="q" id="accRefresh1" data-id="${esc(id)}">Refresh</button>`,true)+accTabs(id,tab)+`<div class="grid">`+sec[tab]()+`</div>`;
 }
 // ---------- Closing accounts (slice 3 part B, 0047; D3: 30 days to keep it, then erased) ----------
@@ -871,8 +870,7 @@ function casesTab(id,x){return box(`Requests <span class="mut">${x.requests.leng
   box(`Staff notes <span class="mut">${x.notes.length}</span>`,`<p class="mut" style="margin:0 0 6px">For staff only. The person and their keeper never see these.</p>`+
    (x.notes.length?`<ul class="lst">${x.notes.map(n=>`<li><span style="white-space:pre-wrap">${esc(n.body)}</span><br><span class="mut">${esc(n.by)} · ${esc(fwhen(n.at))}${n.request?' · about a request':''}</span> <button type="button" class="t" data-noterm="${esc(n.id)}" data-id="${esc(id)}">Remove<span class="sr"> note from ${esc(fwhen(n.at))}</span></button></li>`).join('')}</ul>`:'')+
    `<form id="noteF" data-id="${esc(id)}"><label for="noteB">Add a note</label><textarea id="noteB" maxlength="2000"></textarea><div class="row"><button type="submit">Save note</button></div><p class="msg" id="noteM" role="status"></p></form>`,'w');}
-function billingTab(d){return box('Billing',`<p style="margin:0 0 6px">Payments are off during the Family &amp; Friends preview. Paying never changes who can see or edit a family.</p>`+
-  (d.plans.length?tbl(['Family','Plan','State'],d.plans.map(p=>[esc(p.archive),esc(p.plan),esc(p.status)+(p.simulated?' (practice)':'')])):'<p class="mut" style="margin:0">No plans or payments.</p>'),'w');}
+// Billing tab: see billingTab(id) in the Money section.
 async function findReceipt(code){code=(code||'').trim();if(!code)return;$('rcM').textContent='Looking…';
   const {data,error}=await sb.rpc('admin_receipt_lookup',{p_code:code});
   if(error){$('rcM').textContent=notOn(error.message)?'Receipt lookup isn’t switched on for this database yet.':'No send has that receipt.';return;}
@@ -889,11 +887,15 @@ function homeQ(){const h=HOMEQ;
     ['Who am I waiting on?',[n(b.identity_checks,['person to confirm it’s them','people to confirm it’s them'],'requests'),n(b.join_requests,['ask to join (keepers decide)','asks to join (keepers decide)'],'accounts'),n(b.uploads_unopened,['send keepers haven’t opened','sends keepers haven’t opened'],'accounts')+(b.uploads_unopened_7d?` <span class="mut">(${esc(b.uploads_unopened_7d)} over a week)</span>`:''),n(b.items_to_review,['item waiting for review','items waiting for review'],'accounts')].join(' · ')],
     ['Which customers need help?',[n(c.failed_files_30d,['person whose files didn’t upload (30 days)','people whose files didn’t upload (30 days)'],'accounts'),n(c.unconfirmed_2d,['hasn’t confirmed their email','haven’t confirmed their email'],'accounts'),n(c.keeper_no_two_step,['keeper without 2-step','keepers without 2-step'],'accounts'),n(c.archives_no_keeper,['family without a keeper','families without a keeper'],'archives')].join(' · ')],
     ['Is anything going wrong?',[g.failed_files_7d?chip(`${g.failed_files_7d} file${g.failed_files_7d===1?'':'s'} failed this week`,'hi'):'<span class="mut">0 files failed this week</span>',g.stuck_uploads?chip(`${g.stuck_uploads} upload${g.stuck_uploads===1?'':'s'} stuck`,'att'):'',chip('Not connected yet: site checks, backups, email delivery','unk')].filter(Boolean).join(' · ')],
-    ['What we owe people',`${o.open_requests?`<a href="#requests">${esc(o.open_requests)} open request${o.open_requests===1?'':'s'}</a>, next answer due ${esc(adate(o.next_due))}`:'<span class="mut">No open requests</span>'} · <span class="mut">Nothing sold yet (payments are off)</span>`]]),'w');}
+    ['What we owe people',`${o.open_requests?`<a href="#requests">${esc(o.open_requests)} open request${o.open_requests===1?'':'s'}</a>, next answer due ${esc(adate(o.next_due))}`:'<span class="mut">No open requests</span>'} · ${moneyOwe()}`]]),'w');}
+// "What we owe people", money half (0049). A failed read says so; it is never shown as nothing owed.
+function moneyOwe(){const m=MONO;if(!m){loadMonO();return '<span class="mut">Checking payments…</span>';}if(m.loading)return '<span class="mut">Checking payments…</span>';
+  if(m.err)return `<span class="mut">${notOn(m.err)?'Payments aren’t switched on for this database yet':'Couldn’t check payments'}</span>`;
+  return m.owed?`<a href="#money">${esc(m.owed)} payment${m.owed===1?'':'s'} to fulfil</a>${m.overdue?' '+chip(`${m.overdue} late`,'hi'):''}${m.disputes?' '+chip(`${m.disputes} disputed`,'hi'):''}`:m.disputes?chip(`${m.disputes} disputed`,'hi'):`<span class="mut">No payments to fulfil${m.recorded?'':' (none recorded yet)'}</span>`;}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.reqf){reqF=b.dataset.reqf;render();return document.querySelector(`[data-reqf="${CSS.escape(reqF)}"]`)?.focus();}
   if(b.id==='reqRefresh'){REQ=null;render();return;}
-  if(b.id==='homeRetry'){loadHome();render();return;}
+  if(b.id==='homeRetry'){MONO=null;loadHome();render();return;}
   if(b.id==='reqRefresh1'){delete REQD[b.dataset.id];render();return;}
   if(b.dataset.ract){if(PREVIEW)return say('Preview: read only. Nothing was changed.');return reqDlg(b.dataset.id,b.dataset.ract);}
   if(b.id==='rqClose'){if(PREVIEW)return say('Preview: read only. Nothing was changed.');return closeReqDlg(b.dataset.id,b.dataset.user);}
@@ -1112,7 +1114,194 @@ function faqHist(id){
 }
 
 // ---------- Money ----------
-function money(){return head('Money')+`<div class="grid">`+box('Overview',kv(MONEY.map(([k,v,c])=>[esc(k),c?chip(v,c):esc(v)])))+box('Free launch',kv([['Checkout',chip('Off','off')],['Card collection',chip('Off','off')],['Launch codes',chip('On','ok')]]))+box('What each change does',tbl(['Change','Money','Archive access'],[['Change coverage','Billing changes','No change'],['Refund','Money returned','No change'],['Change an archive grant','No change','Access changes']].map(r=>r.map(esc))))+box('Lilypad family',tbl(['Role','Person','Archive access'],[['Pays','Moss Tadley','None'],['Keeper','Pip Lilypad','Full'],['Member','Wren Marsh','View']].map(r=>r.map(esc))))+`</div>`;}
+// ---------- Money (slice 4, 0049): what people paid for and what we still owe them ----------
+// Payments are taken by Stripe; staff record each one here once (by its Stripe id), then do what it promised.
+// Card numbers never come here. Gift and founding codes are never stored: only a hash and the last 4 (typed code is hashed in this page).
+// Paying never changes who can see or edit a family.
+let MONL={}, MONO=null, MOND={}, COV=null, monF='Owed', MONFOC=null;
+const OFFERN={chip_in:'Chip in',founding_family:'Founding family',gift_card:'Gift card',support:'Support Four Frogs'};
+const OFFERWHAT={chip_in:'Time on one family’s Wheel. Match it to the family, then credit the time.',founding_family:'A Wheel with 1, 3 or 5 years. Email a code within 2 business days; when they use it, build the Wheel and credit the years.',gift_card:'Money to spend later. Email a code within 2 business days and keep the balance.',support:'A gift to Four Frogs. It buys nothing: no code, no time, no role.'};
+const NEXTN={match:'Match to a family',resolve:'Sort out with the payer',credit:'Credit the time',send_code:'Email the code',wait_redeem:'Waiting for them to use the code',build:'Build the Wheel and credit the years',reverse_credit:'Refunded in full: take the time back'};
+const MSTAT={open:['To do','att'],done:['Done','ok'],refunded:['Refunded','na'],disputed:['Disputed','hi']};
+const MEVN={recorded:'Recorded from Stripe',taken:'Taken',matched:'Matched to a family',excluded:'Set aside (not a family we can credit)',code_sent:'Code emailed',code_reissued:'Code reissued',redeemed:'Code used',credited:'Time credited',credit_reversed:'Time taken back',gift_used:'Gift card used',refund_requested:'Refund asked for',refund_issued:'Refund recorded',dispute_opened:'Bank dispute opened',dispute_won:'Dispute won',dispute_lost:'Dispute lost',note:'Note'};
+const MONVIEW={Owed:'owed',All:'all',Refunds:'refunds',Unmatched:'unmatched'};
+const usd=(c,cur)=>{c=Number(c)||0;const k=(cur||'usd').toUpperCase();try{return new Intl.NumberFormat([], {style:'currency',currency:k}).format(c/100);}catch(e){return (c/100).toFixed(2)+' '+k;}};
+const ddate=d=>d?new Date(d+'T12:00:00').toLocaleDateString([], {month:'short',day:'numeric',year:'numeric'}):'';
+const monDue=o=>!o.due_at?'<span class="mut">—</span>':o.overdue?chip('Late','hi')+` <span class="mut">(${esc(adate(o.due_at))})</span>`:esc(adate(o.due_at));
+const monErr=e=>notOn(e)?'Money isn’t switched on for this database yet.':'Couldn’t load. This needs your 2-step sign-in. Try Refresh.';
+const monRefocus=()=>{if(!MONFOC)return;const el=document.querySelector(MONFOC);MONFOC=null;(el||$('main')).focus({preventScroll:true});};
+async function loadMonO(){MONO={loading:true};const {data,error}=await sb.rpc('admin_money_owed');MONO=error||!data?{err:error?error.message||'error':'empty'}:data;if(cur==='money'){render();monRefocus();}else if(cur==='home')render();}
+async function loadMonL(v){MONL[v]={loading:true};const {data,error}=await sb.rpc('admin_money_list',{p_view:MONVIEW[v]});MONL[v]=error?{err:error.message||'error'}:{list:data||[]};if(cur==='money'){render();monRefocus();}}
+async function loadCov(){COV={loading:true};const {data,error}=await sb.rpc('admin_coverage_list');COV=error?{err:error.message||'error'}:{list:data||[]};if(cur==='money'){render();monRefocus();}}
+async function loadMonD(id){MOND[id]={loading:true};const {data,error}=await sb.rpc('admin_money_order',{p_id:id});MOND[id]=error||!data?{err:true}:data;if(cur==='money'){render();monRefocus();}}
+function monReset(){MONL={};MONO=null;COV=null;MOND={};}
+function money(){
+  const id=(location.hash.slice(1).split('/')[1]||'');OPENID=null;
+  if(/^[0-9a-f-]{36}$/.test(id))return moneyV(id);
+  const tools='<button type="button" class="q" id="monRefresh">Refresh</button><button type="button" id="monRec">Record a payment…</button>';
+  const top=head('Money',tools,true)+`<p class="mut" style="margin:0 0 8px">Stripe takes the payments. Record each one here once, using its Stripe payment id, then do what it promised. Paying never changes who can see or edit a family.</p>`;
+  let sum;
+  if(!MONO){loadMonO();sum=box('Needs fulfilment','<p class="mut" style="margin:0">Loading…</p>','w');}
+  else if(MONO.loading)sum=box('Needs fulfilment','<p class="mut" style="margin:0">Loading…</p>','w');
+  else if(MONO.err)sum=box('Needs fulfilment',`<p style="margin:0">${monErr(MONO.err)}</p>`,'w');
+  else{const o=MONO;sum=box('Needs fulfilment',kv([
+    ['What we owe',o.owed?`<b>${esc(o.owed)}</b> payment${o.owed===1?'':'s'} to fulfil${o.overdue?' '+chip(`${o.overdue} late`,'hi'):''}${o.next_due?` <span class="mut">· next due ${esc(adate(o.next_due))}</span>`:''}`:'<span class="mut">Nothing owed</span>'],
+    ['Chip ins to match',o.unmatched?chip(`${o.unmatched}`,'att'):'<span class="mut">0</span>'],
+    ['Refunds asked for, not yet recorded',o.refunds_waiting?chip(`${o.refunds_waiting}`,'att'):'<span class="mut">0</span>'],
+    ['Bank disputes',o.disputes?chip(`${o.disputes}`,'hi'):'<span class="mut">0</span>'],
+    ['Founding family places',`${esc(o.founding_sold)} of ${esc(o.founding_limit)} recorded`],
+    ['Recorded here',o.recorded?`${esc(o.recorded)} payment${o.recorded===1?'':'s'} · last paid ${esc(adate(o.last_paid))}`:'<span class="mut">None yet. Payments taken in Stripe since 15 Dec still need recording.</span>']]),'w');}
+  const L=MONL[monF];let lst;
+  const fl=`<div class="filters" role="group" aria-label="Show">${Object.keys(MONVIEW).map(t=>`<button type="button" data-monf="${t}" aria-pressed="${monF===t}">${t}</button>`).join('')}</div>`;
+  if(!L){loadMonL(monF);lst=box('Payments',fl+'<p class="mut" style="margin:0">Loading…</p>','w');}
+  else if(L.loading)lst=box('Payments',fl+'<p class="mut" style="margin:0">Loading…</p>','w');
+  else if(L.err)lst=box('Payments',fl+`<p style="margin:0">${monErr(L.err)}</p>`,'w');
+  else lst=box(`Payments <span class="mut" id="monN">${esc(monF)} ${L.list.length}</span>`,fl+(L.list.length?tbl(['Payment','Paid','Next step','Due','Who has it'],L.list.map(o=>[
+      `<a href="#money/${esc(o.id)}" id="m-${esc(o.id)}">${esc(OFFERN[o.offer]||o.offer)} · ${esc(usd(o.amount_cents,o.currency))}</a>${o.years?` <span class="mut">(${esc(o.years)} yr)</span>`:''}${o.archive?`<br><span class="mut">${esc(o.archive)}</span>`:''}`,
+      esc(adate(o.paid_at)),
+      chip(...(MSTAT[o.status]||[o.status,'unk']))+(o.next?` ${esc(NEXTN[o.next]||o.next)}`:''),
+      monDue(o),o.owner?esc(o.owner===ME?'You':o.owner_name):'<span class="mut">Nobody yet</span>'])):`<p class="mut" style="margin:0">${monF==='Owed'?'Nothing owed. Every recorded payment is fulfilled.':'None.'}</p>`),'w');
+  let cov;
+  if(!COV){loadCov();cov=box('Coverage','<p class="mut" style="margin:0">Loading…</p>');}
+  else if(COV.loading)cov=box('Coverage','<p class="mut" style="margin:0">Loading…</p>');
+  else if(COV.err)cov=box('Coverage',`<p style="margin:0">${monErr(COV.err)}</p>`);
+  else cov=box('Coverage',`<p class="mut" style="margin:0 0 6px">How long each family’s Wheel is paid for. A missed payment never deletes or moves anything.</p>`+(COV.list.length?tbl(['Family','Paid through','Credits'],COV.list.map(c=>[`<a href="#archives/${esc(c.archive)}">${esc(c.archive)}</a>`,esc(ddate(c.funded_through))+(c.lapsed?' '+chip('Ended','att'):''),esc(c.credits)])):'<p class="mut" style="margin:0">No time credited yet.</p>'));
+  const what=box('What each payment owes',tbl(['Payment','What we owe'],Object.keys(OFFERN).map(k=>[esc(OFFERN[k]),esc(OFFERWHAT[k])])));
+  return top+`<div class="grid">`+sum+lst+cov+what+`</div>`;
+}
+function monActs(d){
+  if(d.next==='reverse_credit')return [d.owner!==ME&&['take','Take it'],['credit_reversed','Take the time back…'],['note','Add a note…']].filter(Boolean);
+  if(d.status==='refunded'||(d.refunded_cents||0)>=d.amount_cents)return [['note','Add a note…']];
+  if(d.status==='disputed')return [d.owner!==ME&&['take','Take it'],['dispute_won','Dispute won…'],['dispute_lost','Dispute lost…'],['note','Add a note…']].filter(Boolean);
+  const a=[];if(d.owner!==ME)a.push(['take','Take it']);
+  const pre=!(d.coverage);
+  if(['chip_in','founding_family'].includes(d.offer)&&pre)a.push(['match',d.archive?'Change family…':'Match to a family…']);
+  if(d.offer==='chip_in'&&pre&&!d.excluded)a.push(['exclude','Set aside…']);
+  if(['founding_family','gift_card'].includes(d.offer)){if(!d.code_last4)a.push(['code_sent','Code emailed…']);else if(!d.redeemed_at)a.push(['code_reissued','Reissue the code…']);}
+  if(d.offer==='founding_family'&&d.code_last4&&!d.redeemed_at)a.push(['redeemed','Code used']);
+  if(pre&&d.archive&&!d.excluded&&(d.offer==='chip_in'||(d.offer==='founding_family'&&d.redeemed_at)))a.push(['credit','Credit the time…']);
+  if(d.offer==='gift_card'&&d.code_last4&&d.balance_cents>0)a.push(['gift_used','Gift card used…']);
+  a.push(['refund_requested','Refund asked for…'],['refund_issued','Refund recorded…'],['dispute_opened','Bank dispute…'],['note','Add a note…']);
+  return a;
+}
+function moneyV(id){
+  const back=backLink('money','Money'),d=MOND[id];
+  if(!d){loadMonD(id);return back+head('Payment','',true)+loadBox('Loading…');}
+  if(d.loading)return back+head('Payment','',true)+loadBox('Loading…');
+  if(d.err)return back+head('Payment','',true)+box('Couldn’t load',`<p style="margin:0">Couldn’t open this payment. It may not exist, or your 2-step sign-in has ended.</p>`,'w');
+  const c=d.coverage, acts=monActs(d);
+  const buyer=d.payer?`<a href="#accounts/${esc(d.payer)}/billing">${esc(d.payer_name||d.payer_email||'Account')}</a>${d.payer_name&&d.payer_email?`<br><span class="mut">${esc(d.payer_email)}</span>`:''}`:'<span class="mut">Not linked to an account</span>';
+  return back+head(`${OFFERN[d.offer]||d.offer} · ${usd(d.amount_cents,d.currency)}`,`<button type="button" class="q" id="monRefresh1" data-id="${esc(id)}">Refresh</button>`,true)+`<div class="grid">`+
+   box('Receipt',kv([
+     ['What they bought',esc(OFFERN[d.offer]||d.offer)+(d.years?` · ${esc(d.years)} year${d.years===1?'':'s'}`:'')+`<br><span class="mut">${esc(OFFERWHAT[d.offer]||'')} Offer of ${esc(ddate(d.offer_version))}.</span>`],
+     ['Paid',`${esc(usd(d.amount_cents,d.currency))} on ${esc(adate(d.paid_at))}`+(d.tax_cents!=null?` <span class="mut">· tax ${esc(usd(d.tax_cents,d.currency))}</span>`:'')],
+     ['Stripe',`<code>${esc(d.processor_ref)}</code>${d.payer_ref?` · <code>${esc(d.payer_ref)}</code>`:''}`],
+     ['Buyer',buyer],
+     ...(['chip_in','founding_family'].includes(d.offer)?[['For the family',d.archive?`<a href="#archives/${esc(d.archive)}">${esc(d.archive_name||d.archive)}</a> <span class="mut">(${esc(d.archive)})</span>`:d.excluded?chip('Set aside','att'):'<span class="mut">Not matched yet</span>']]:[]),
+     ...(d.code_last4?[['Code',`•••• ${esc(d.code_last4)}${d.redeemed_at?` · used ${esc(adate(d.redeemed_at))}`:d.offer==='founding_family'?' · not used yet':''}`]]:[]),
+     ...(d.offer==='gift_card'?[['Balance left',esc(usd(d.balance_cents,d.currency))]]:[]),
+     ...(d.refunded_cents?[['Refunded',esc(usd(d.refunded_cents,d.currency))]]:[]),
+     ...(c?[['Time credited',(c.reversed_at?`<s>${esc(c.days)} days, ${esc(ddate(c.starts_on))} to ${esc(ddate(c.ends_on))}</s> ${chip('Taken back','na')} <span class="mut">${esc(adate(c.reversed_at))}</span>`:`${esc(c.days)} days, ${esc(ddate(c.starts_on))} to ${esc(ddate(c.ends_on))}`)+`<br><span class="mut">${c.rule==='founding_years'?'Founding years × 365 days':'Chip in: days chosen by staff'}. Family paid through ${d.funded_through?esc(ddate(d.funded_through)):'no date'}.</span>`]]:[]),
+     ['Status',chip(...(MSTAT[d.status]||[d.status,'unk']))+(d.next?` ${esc(NEXTN[d.next]||d.next)}`:'')],
+     ['Due',monDue(d)],['Who has it',d.owner?esc(d.owner===ME?'You':d.owner_name):'<span class="mut">Nobody yet</span>']])+
+     `<div class="row" style="margin-top:8px">${acts.map(([a,l],i)=>`<button type="button"${i?' class="q"':''} data-mact="${a}" data-id="${esc(id)}">${esc(l)}</button>`).join('')}</div>`+
+     `<p class="mut" style="margin:6px 0 0">Refunds and disputes happen in Stripe. Record them here after Stripe shows them.</p>`,'w')+
+   box('History',d.history.length?tbl(['When','Who','What','Note'],d.history.map(h=>[esc(fwhen(h.at)),esc(h.by||''),esc(MEVN[h.kind]||h.kind)+(h.amount_cents!=null&&h.kind!=='recorded'?` <span class="mut">${esc(usd(h.amount_cents,d.currency))}</span>`:'')+(h.detail&&h.detail.archive?` <span class="mut">${esc(h.detail.archive)}</span>`:'')+(h.detail&&h.detail.last4?` <span class="mut">•••• ${esc(h.detail.last4)}</span>`:'')+(h.detail&&h.detail.days?` <span class="mut">${esc(h.detail.days)} days</span>`:''),h.note?`<span style="white-space:pre-wrap">${esc(h.note)}</span>`:'<span class="mut">—</span>'])):'<p class="mut" style="margin:0">Nothing yet.</p>','w')+`</div>`;
+}
+// Security M-1: codes are made here, 16 random characters from 32 that can't be misread (no 0, 1, I or O).
+// A short code could be guessed back from its fingerprint, so shorter ones are refused.
+const CODEABC='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+function makeCode(offer){const r=new Uint8Array(16);crypto.getRandomValues(r);const x=[...r].map(b=>CODEABC[b&31]).join('');
+  return (offer==='gift_card'?'GIFT':'WHEEL')+'-'+x.match(/.{4}/g).join('-');}
+const codeBody=c=>c.toUpperCase().replace(/^\s*(WHEEL|GIFT)\s*-?/,'').replace(/[^A-Z0-9]/g,'');
+async function codeHash(code){if(!(window.crypto&&crypto.subtle))throw new Error('no crypto');const c=code.toUpperCase().replace(/\s+/g,'');const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(c));
+  return {hash:[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''),last4:c.replace(/[^A-Z0-9]/g,'').slice(-4)};}
+const cents=v=>{v=String(v||'').replace(/[$,\s]/g,'');return /^\d+(\.\d{1,2})?$/.test(v)?Math.round(parseFloat(v)*100):null;};
+function monDlg(id,act){
+  const d=MOND[id];if(!d||d.loading||d.err)return;
+  const T={take:'Take it',match:'Match to a family',exclude:'Set aside',code_sent:'Code emailed',code_reissued:'Reissue the code',redeemed:'Code used',credit:'Credit the time',gift_used:'Gift card used',refund_requested:'Refund asked for',refund_issued:'Refund recorded',dispute_opened:'Bank dispute opened',dispute_won:'Dispute won',dispute_lost:'Dispute lost',note:'Add a note',credit_reversed:'Take the time back'};
+  const note=(l,req)=>`<label for="mn">${esc(l)}${req?'':' (optional)'}</label><textarea id="mn" maxlength="2000"></textarea>`;
+  const codeF=l=>`<label for="mc">${esc(l)}</label><div class="row"><input id="mc" type="text" autocomplete="off" spellcheck="false" class="full" aria-describedby="mch" value="${esc(makeCode(d.offer))}"><button type="button" class="q" id="mcNew">New code</button><button type="button" class="q" id="mcCopy">Copy</button></div>`;
+  const amt=l=>`<label for="ma">${esc(l)}</label><input id="ma" type="text" inputmode="decimal" autocomplete="off" class="full" aria-describedby="mah"><p class="mut" id="mah" style="margin:2px 0 6px">In ${esc((d.currency||'usd').toUpperCase())}, for example 25.00.</p>`;
+  const left=d.amount_cents-(d.refunded_cents||0), c0=d.coverage, onceKey=(crypto.randomUUID?crypto.randomUUID():null);   // one key per dialog: a retried save counts once (Security L-2)
+  const founding=d.offer==='founding_family', start=d.funded_through&&new Date(d.funded_through+'T12:00:00')>=new Date()?'the day after '+ddate(d.funded_through):'today';
+  const body={take:'<p style="margin:0">You’ll be the person fulfilling this payment.</p>',
+    match:`<label for="mf">Family code</label><input id="mf" type="text" autocomplete="off" class="full" aria-describedby="mfh" value="${esc(d.archive||'')}"><p class="mut" id="mfh" style="margin:2px 0 6px">For a Chip in, Stripe shows what they wrote for “Whose family Wheel is this for?”. Never a demo family.</p>`,
+    exclude:'<p style="margin:0 0 6px">Use this when the payment can’t go to a family, for example one we can’t find or the demo family. Then sort it out with the payer, or refund it.</p>'+note('Why (staff only)',1),
+    code_sent:codeF('Their code')+`<p class="mut" id="mch" style="margin:2px 0 6px">Copy it into your email to them, then save. Only a fingerprint and the last 4 characters are kept, so the whole code can’t be shown again. Old 8-character codes are too easy to guess and aren’t accepted.</p>`,
+    code_reissued:codeF('Their new code')+`<p class="mut" id="mch" style="margin:2px 0 6px">Copy it into your email to them, then save. The old code stops counting. Only a fingerprint and the last 4 are kept.</p>`+note('Why (staff only)',1),
+    redeemed:'<p style="margin:0">They used the code. Next: build their Wheel, then credit the years.</p>',
+    credit:founding?`<p style="margin:0">Credits ${esc(d.years)} year${d.years===1?'':'s'} (${esc(d.years*365)} days) to ${esc(d.archive_name||d.archive)}, starting ${esc(start)}. Do this when the Wheel is delivered.</p>`+note('Note (staff only)',0)
+      :`<label for="md">Days to credit</label><input id="md" type="number" min="1" max="3660" class="full" aria-describedby="mdh"><p class="mut" id="mdh" style="margin:2px 0 6px">Starts ${esc(start)}. There is no set rate for Chip in yet, so say how you chose the days.</p>`+note('How you chose the days (staff only)',1),
+    gift_used:amt(`Amount used (balance ${usd(d.balance_cents,d.currency)})`)+note('What it was used for (staff only)',1),
+    refund_requested:amt('Amount they asked for')+note('What they said (staff only)',1),
+    refund_issued:'<p style="margin:0 0 6px">Refund in Stripe first. This only records it.</p>'+amt(`Amount refunded (up to ${usd(d.offer==='gift_card'?Math.min(left,d.balance_cents):left,d.currency)})`)+note('Why (staff only)',1),
+    dispute_opened:'<p style="margin:0 0 6px">Nothing else can be done to this payment until the dispute closes.</p>'+note('Stripe dispute details (staff only)',1),
+    dispute_won:note('What happened (staff only)',1),
+    credit_reversed:`<p style="margin:0 0 6px">This payment was refunded in full, so the ${c0?esc(c0.days):''} days credited to ${esc(d.archive_name||d.archive||'the family')} stop counting. The family’s paid-through date moves back.</p>`+note('Why (staff only)',1),
+    dispute_lost:'<p style="margin:0 0 6px">The bank took the money back. This records the rest of the payment as refunded.</p>'+note('What happened (staff only)',1),
+    note:note('Note (staff only)',1)}[act];
+  dialog(T[act],body+`<p class="msg" id="mm" role="alert"></p>`,`<button type="button" id="dlgOk">${esc(T[act])}</button>`);
+  if($('mcNew')){$('mcNew').onclick=()=>{$('mc').value=makeCode(d.offer);$('mm').textContent='New code made.';$('mc').focus();};
+    $('mcCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('mc').value);$('mm').textContent='Copied.';}catch(e){$('mc').select();$('mm').textContent='Select the code and copy it.';}};}
+  $('dlgOk').onclick=async()=>{const v=x=>$(x)?$(x).value.trim():'';const ok=$('dlgOk'),m=$('mm'),args={};
+    if(v('mn'))args.note=v('mn');
+    const needNote=['exclude','credit_reversed','code_reissued','gift_used','refund_requested','refund_issued','dispute_opened','dispute_won','dispute_lost','note'].includes(act)||(act==='credit'&&!founding);
+    if(act==='match'){if(!/^[A-Za-z]{2,6}$/.test(v('mf'))){m.textContent='Type the family code, for example GH.';return $('mf').focus();}args.archive=v('mf').toUpperCase();}
+    if(act==='code_sent'||act==='code_reissued'){const c=v('mc');if(codeBody(c).length<16){m.textContent='Codes need 16 characters after WHEEL- or GIFT-. Press New code.';return $('mc').focus();}try{Object.assign(args,await codeHash(c));}catch(e){m.textContent='This browser can’t check codes safely. Use an up-to-date browser.';return;}}
+    if(act==='credit'&&!founding){if(!/^\d{1,4}$/.test(v('md'))||+v('md')<1||+v('md')>3660){m.textContent='Type 1 to 3660 days.';return $('md').focus();}args.days=v('md');}
+    if(['gift_used','refund_requested','refund_issued'].includes(act)){const c=cents(v('ma'));if(!c){m.textContent='Type an amount, for example 25.00.';return $('ma').focus();}args.amount_cents=String(c);}
+    if(act==='gift_used'||act==='refund_issued'){if(!onceKey){m.textContent='This browser can’t record this safely. Use an up-to-date browser.';return;}args.key=onceKey;}
+    if(needNote&&!args.note){m.textContent='Write a note.';return $('mn').focus();}
+    ok.disabled=true;m.textContent='Saving…';
+    const {error}=await sb.rpc('admin_money_act',{p_id:id,p_action:act,p_args:args});
+    if(error){ok.disabled=false;const e=error.message||'';m.textContent=/demo family/.test(e)?'That’s a demo family. Money never goes to it.':/no active family/.test(e)?'No active family has that code.':/another payment/.test(e)?'That code belongs to another payment. Check you typed the right one.':/balance|left to refund/.test(e)?'That’s more than is left.':/dispute/.test(e)?'Close the dispute first.':/already/.test(e)?'Already done. Refresh to see it.':/refunded/.test(e)?'This payment was refunded.':'Couldn’t save. Check your 2-step sign-in and try again.';return;}
+    $('dlg').close();delete MOND[id];MONL={};MONO=null;COV=null;HOMEQ&&loadHome();lastMsg=`${T[act]}: saved.`;MONFOC=`[data-mact="${CSS.escape(act)}"]`;render();};
+}
+function monRecDlg(){
+  const today=new Date().toISOString().slice(0,10);
+  dialog('Record a payment',`<p class="mut" style="margin:0 0 6px">Copy it from the Stripe payment page. A payment is recorded once: the same Stripe id opens the one already here.</p>
+   <label for="ro">What they bought</label><select id="ro" class="full"><option value="">Choose…</option>${Object.entries(OFFERN).map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join('')}</select>
+   <div id="ryW" hidden><label for="ry">Years</label><select id="ry" class="full"><option value="1">1 year ($99)</option><option value="3">3 years ($99 + 2 more years)</option><option value="5">5 years ($99 + 2 × 2 more years)</option></select></div>
+   <label for="rr">Stripe payment id</label><input id="rr" type="text" autocomplete="off" spellcheck="false" class="full" placeholder="pi_…" aria-describedby="rrh"><p class="mut" id="rrh" style="margin:2px 0 6px">Starts with pi_ or cs_.</p>
+   <label for="rd">Date paid</label><input id="rd" type="date" max="${today}" min="2026-12-01" value="${today}" class="full">
+   <label for="ra">Amount paid</label><input id="ra" type="text" inputmode="decimal" autocomplete="off" class="full" aria-describedby="rah"><p class="mut" id="rah" style="margin:2px 0 6px">In US dollars, for example 30.00.</p>
+   <label for="rt">Sales tax (optional)</label><input id="rt" type="text" inputmode="decimal" autocomplete="off" class="full">
+   <label for="re">Their email on Four Frogs (optional)</label><input id="re" type="email" autocomplete="off" class="full" aria-describedby="reh"><p class="mut" id="reh" style="margin:2px 0 6px">Only if they have an account. Linking lets them see this receipt on My account. It gives them nothing else.</p>
+   <label for="rc">Stripe customer id (optional)</label><input id="rc" type="text" autocomplete="off" spellcheck="false" class="full" placeholder="cus_…">
+   <p class="msg" id="rm2" role="alert"></p>`,`<button type="button" id="dlgOk">Record</button>`);
+  $('ro').onchange=()=>{$('ryW').hidden=$('ro').value!=='founding_family';};
+  if(!ACC)loadAccounts();
+  $('dlgOk').onclick=async()=>{const v=x=>$(x).value.trim(),m=$('rm2'),ok=$('dlgOk');
+    if(!v('ro')){m.textContent='Choose what they bought.';return $('ro').focus();}
+    if(!/^(pi|cs|ch|py)_[A-Za-z0-9_]{4,96}$/.test(v('rr'))){m.textContent='Paste the Stripe payment id (pi_… or cs_…).';return $('rr').focus();}
+    if(!v('rd')||v('rd')>today){m.textContent='Check the date paid.';return $('rd').focus();}
+    const a=cents(v('ra'));if(!a){m.textContent='Type the amount, for example 30.00.';return $('ra').focus();}
+    const t=v('rt')?cents(v('rt')):null;if(v('rt')&&t==null){m.textContent='Check the sales tax.';return $('rt').focus();}
+    let payer=null;if(v('re')){if(!ACC||ACC.loading){m.textContent='Still loading accounts. Try again in a moment.';return;}
+      const hit=(ACC.list||[]).find(x=>(x.email||'').toLowerCase()===v('re').toLowerCase());if(!hit){m.textContent='No account has that email. Leave it empty if they don’t have one.';return $('re').focus();}payer=hit.id;}
+    if(v('rc')&&!/^cus_[A-Za-z0-9]{4,60}$/.test(v('rc'))){m.textContent='Check the Stripe customer id (cus_…).';return $('rc').focus();}
+    ok.disabled=true;m.textContent='Saving…';
+    const {data,error}=await sb.rpc('admin_money_record',{p_offer:v('ro'),p_ref:v('rr'),p_paid_at:new Date(v('rd')+'T12:00:00').toISOString(),p_amount_cents:a,p_currency:'usd',p_tax_cents:t,p_years:v('ro')==='founding_family'?+v('ry'):null,p_payer:payer,p_payer_ref:v('rc')||null});
+    if(error){ok.disabled=false;const e=error.message||'';m.textContent=/50 founding/.test(e)?'All 50 founding places are already recorded. Check Stripe before recording another.':/date/.test(e)?'Check the date paid.':/amount/.test(e)?'Check the amount.':'Couldn’t save. Check your 2-step sign-in and try again.';return;}
+    $('dlg').close();monReset();HOMEQ&&loadHome();const msg=data.existing?'That payment was already recorded. Here it is.':'Payment recorded.';location.hash='money/'+data.id;setTimeout(()=>say(msg),60);};
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.monf){monF=b.dataset.monf;MONFOC=`[data-monf="${CSS.escape(monF)}"]`;render();document.querySelector(MONFOC)?.focus({preventScroll:true});if(MONL[monF]&&!MONL[monF].loading)MONFOC=null;return;}
+  if(b.id==='monRefresh'){monReset();MONFOC='#monRefresh';render();return;}
+  if(b.id==='monRefresh1'){delete MOND[b.dataset.id];MONFOC='#monRefresh1';render();return;}
+  if(b.id==='monRec'){if(PREVIEW)return say('Preview: read only. Nothing was changed.');return monRecDlg();}
+  if(b.dataset.mact){if(PREVIEW)return say('Preview: read only. Nothing was changed.');return monDlg(b.dataset.id,b.dataset.mact);}
+  if(b.id==='bilRetry'){delete BIL[b.dataset.id];render();return;}});
+// Account Billing tab: this person's payments (admin_money_list by payer).
+let BIL={};
+async function loadBil(id){BIL[id]={loading:true};const {data,error}=await sb.rpc('admin_money_list',{p_view:'all',p_payer:id});BIL[id]=error?{err:error.message||'error'}:{list:data||[]};if(cur==='accounts')render();}
+function billingTab(id){const b=BIL[id];let inner;
+  if(!b){loadBil(id);inner='<p class="mut" style="margin:0">Loading…</p>';}
+  else if(b.loading)inner='<p class="mut" style="margin:0">Loading…</p>';
+  else if(b.err)inner=`<p style="margin:0">${notOn(b.err)?'Money isn’t switched on for this database yet.':'Couldn’t load their payments. This is not the same as none.'}</p><div class="row" style="margin-top:6px"><button type="button" class="q" id="bilRetry" data-id="${esc(id)}">Try again</button></div>`;
+  else inner=b.list.length?tbl(['Payment','Paid','Status'],b.list.map(o=>[`<a href="#money/${esc(o.id)}">${esc(OFFERN[o.offer]||o.offer)} · ${esc(usd(o.amount_cents,o.currency))}</a>${o.archive?`<br><span class="mut">${esc(o.archive)}</span>`:''}`,esc(adate(o.paid_at)),chip(...(MSTAT[o.status]||[o.status,'unk']))+(o.next?` ${esc(NEXTN[o.next]||o.next)}`:'')])):'<p class="mut" style="margin:0">No payments linked to this account.</p>';
+  return box('Payments',`<p class="mut" style="margin:0 0 6px">Payments linked to this account in Money. Paying never changes who can see or edit a family.</p>`+inner,'w');}
 
 // ---------- Platform: incident truth ----------
 function platform(){
