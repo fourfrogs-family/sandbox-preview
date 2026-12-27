@@ -1412,7 +1412,7 @@ function caseMenDlg(id,mode){
     if(!er&&!n){m.textContent='Write why the text can stay.';return $('cmn').focus();}
     ok.disabled=true;m.textContent='Saving…';
     const {error}=await sb.rpc('admin_case_mention',{p_id:id,p_erase:er,p_note:er?null:n});
-    if(error){ok.disabled=false;m.textContent=/no name check/.test(error.message||'')?'Someone already answered this. Refresh.':'Couldn’t save. Check your 2-step sign-in and try again.';return;}
+    if(error){ok.disabled=false;m.textContent=/no name check/.test(error.message||'')?'Someone already answered this. Refresh.':/is held/.test(error.message||'')?'This case is still held, so its text stays until the hold ends. Choose Keep for now.':'Couldn’t save. Check your 2-step sign-in and try again.';return;}
     $('dlg').close();delete CASED[id];CASEL={};lastMsg=er?'Text erased.':'Text kept.';CASEFOC='#caseRefresh1';render();};
 }
 function caseNewDlg(){
