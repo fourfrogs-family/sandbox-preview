@@ -1332,13 +1332,17 @@ function cases(){
   else if(L.loading)body='<p class="mut" style="margin:0">Loading…</p>';
   else if(L.err)body=`<p style="margin:0">${caseErr(L.err)}</p>`;
   else body=L.list.length?tbl(['Case','Family','Who','Due','Who has it'],L.list.map(c=>[
-    (c.redacted?`${esc(caseTitle(c))} ${chip('You’re part of it','att')}`:`<a href="#cases/${esc(c.id)}" id="c-${esc(c.id)}">${esc(caseTitle(c))}</a>`)+` ${chip(...(SEVN[c.severity]||[c.severity,'']))}${c.confidential?' '+chip('Confidential','hi'):''}<br><span class="mut">${chip(...(CASEST[c.status]||[c.status,'unk']))} · opened ${esc(adate(c.created_at))}</span>`,
+    (c.redacted?`${esc(caseTitle(c))} ${chip('You’re part of it','att')}`:`<a href="#cases/${esc(c.id)}" id="c-${esc(c.id)}">${esc(caseTitle(c))}</a>`)+` ${chip(...(SEVN[c.severity]||[c.severity,'']))}${c.confidential?' '+chip('Confidential','hi'):''}${caseFlags(c)}<br><span class="mut">${chip(...(CASEST[c.status]||[c.status,'unk']))} · opened ${esc(adate(c.created_at))}</span>`,
     c.archive?`<a href="#archives/${esc(c.archive)}">${esc(c.archive)}</a>`:'<span class="mut">—</span>',caseWho(c),caseDue(c),
     (c.owner?esc(c.owner===ME?'You':c.owner_name):'<span class="mut">Nobody yet</span>')+(c.confidential?`<br><span class="mut">Reviewer: ${c.reviewer?esc(c.reviewer===ME?'You':c.reviewer_name):'none yet'}</span>`:'')])):`<p class="mut" style="margin:0">${caseF==='Open'?'No open cases.':'None.'}</p>`;
+  const nHeld=L&&L.list?L.list.filter(c=>c.held_erased).length:0,nName=L&&L.list?L.list.filter(c=>c.mention_review).length:0;
+  if(L&&L.list&&(nHeld||nName))body=`<p class="mut" style="margin:0 0 6px">${[nName?`${nName} need${nName===1?'s':''} a name check.`:'',nHeld?`${nHeld} still hold${nHeld===1?'s':''} text about an erased account.`:''].filter(Boolean).join(' ')}</p>`+body;
   return head('Cases',tools,true)+`<p class="mut" style="margin:0 0 8px">Problems people bring us, by email, phone or a request. Keepers never see cases. A confidential case is resolved only by a reviewer outside it. People without an account reach us at ${esc('ribbit@fourfrogs.family')}: open a case for them here.</p>`+
     `<div class="grid">`+box(`Cases <span class="mut" id="caseN">${esc(caseF)} ${L&&L.list?L.list.length:''}</span>`,fl+body,'w')+`</div>`;
 }
 const CASEERASED='Text erased with an account.';   // 0052: set when an account's case text is erased
+// 0052: name check = an erased person's display name appears in the text; kept = text still held although an account is erased
+const caseFlags=c=>(c.mention_review?' '+chip('Name check','att'):'')+(c.held_erased?' '+chip('Account erased','unk'):'');
 function caseActs(d){
   const er=d.summary===CASEERASED;
   if(d.status==='resolved')return er?[['reopen','Reopen…']]:[['reopen','Reopen…'],['note','Add a note…']];
@@ -1365,6 +1369,8 @@ function caseV(id){
   return back+head(caseTitle(d),`<button type="button" class="q" id="caseRefresh1" data-id="${esc(id)}">Refresh</button>`,true)+`<div class="grid">`+
    box('Case',kv([['Kind',esc(CASEK[d.kind]||d.kind)+(d.event?` · ${esc(CASEEV[d.event]||d.event)}`:'')],['How urgent',chip(...(SEVN[d.severity]||[d.severity,'']))],
      ['What happened',d.summary===CASEERASED?`${chip('Text erased','att')} <span class="mut">The person it’s about or who reported it erased their account. Notes can’t be kept on this case.</span>`:`<span style="white-space:pre-wrap">${esc(d.summary)}</span><br><span class="mut">Staff only.</span>`],['Who',caseWho(d)],
+     ...(d.mention_review?[['Name check',`${chip('Check by hand','att')} <span class="mut">Someone who erased their account may be named in this case. If the text is about them, erase it. If not, keep it.</span><div class="row" style="margin-top:6px"><button type="button" class="q" data-cmen="erase" data-id="${esc(id)}">Erase its text…</button><button type="button" class="q" data-cmen="keep" data-id="${esc(id)}">Keep it…</button></div>`]]:[]),
+     ...(d.held_erased?[['Kept',`${chip('Account erased','unk')} <span class="mut">Someone in this case erased their account. The text is kept while the case is open, or for a year after a serious case is resolved, then erased.</span>`]]:[]),
      ['Status',chip(...(CASEST[d.status]||[d.status,'unk']))],['Due',caseDue(d)],['Last contact',d.last_contact_at?esc(fwhen(d.last_contact_at)):'<span class="mut">Not yet</span>'],
      ['Checked',d.verified_at?`${chip('Checked','ok')} ${esc(CMETH[d.verify_method]||d.verify_method)} <span class="mut">· ${esc(adate(d.verified_at))}</span>`:'<span class="mut">Not checked</span>'],
      ['Confidential',d.confidential?`${chip('Yes','hi')} <span class="mut">Keepers never see it.</span>`:'No'],
@@ -1397,6 +1403,17 @@ function caseDlg(id,act){
     const {error}=await sb.rpc('admin_case_act',{p_id:id,p_action:act,p_args:args});
     if(error){ok.disabled=false;const e=error.message||'';m.textContent=/needs a reviewer/.test(e)?'A confidential case needs a reviewer outside it first.':/only the reviewer/.test(e)?'Only the reviewer can do that.':/outside/.test(e)?'That has to be someone outside this case.':/reopen it first/.test(e)?'This case is resolved. Reopen it first.':'Couldn’t save. Check your 2-step sign-in and try again.';return;}
     $('dlg').close();delete CASED[id];CASEL={};lastMsg=`${T[act]}: saved.`;CASEFOC=`[data-cact="${CSS.escape(act)}"]`;render();};
+}
+function caseMenDlg(id,mode){
+  const d=CASED[id];if(!d||d.loading||d.err)return;const er=mode==='erase';
+  dialog(er?'Erase this case’s text':'Keep this case’s text',(er?'<p style="margin:0">The summary and every note on this case are erased for good. The case itself, its steps and dates stay.</p>':
+    `<label for="cmn">Why the text can stay (staff only)</label><textarea id="cmn" maxlength="2000" aria-describedby="cmnH"></textarea><p class="mut" id="cmnH" style="margin:2px 0 6px">For example: the name is someone else’s, or an ordinary word.</p>`)+`<p class="msg" id="cmm" role="alert"></p>`,`<button type="button" id="dlgOk">${er?'Erase it':'Keep it'}</button>`);
+  $('dlgOk').onclick=async()=>{const ok=$('dlgOk'),m=$('cmm'),n=$('cmn')?$('cmn').value.trim():'';
+    if(!er&&!n){m.textContent='Write why the text can stay.';return $('cmn').focus();}
+    ok.disabled=true;m.textContent='Saving…';
+    const {error}=await sb.rpc('admin_case_mention',{p_id:id,p_erase:er,p_note:er?null:n});
+    if(error){ok.disabled=false;m.textContent=/no name check/.test(error.message||'')?'Someone already answered this. Refresh.':'Couldn’t save. Check your 2-step sign-in and try again.';return;}
+    $('dlg').close();delete CASED[id];CASEL={};lastMsg=er?'Text erased.':'Text kept.';CASEFOC='#caseRefresh1';render();};
 }
 function caseNewDlg(){
   dialog('Open a case',`<label for="nk">What kind of case</label><select id="nk" class="full"><option value="">Choose…</option>${Object.entries(CASEK).map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join('')}</select>
@@ -1443,7 +1460,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.id==='caseRefresh'){CASEL={};CASEFOC='#caseRefresh';render();return;}
   if(b.id==='caseRefresh1'){delete CASED[b.dataset.id];CASEFOC='#caseRefresh1';render();return;}
   if(b.id==='caseNew'){if(PREVIEW)return say('Preview: read only. Nothing was changed.');return caseNewDlg();}
-  if(b.dataset.cact){if(PREVIEW)return say('Preview: read only. Nothing was changed.');return caseDlg(b.dataset.id,b.dataset.cact);}});
+  if(b.dataset.cact){if(PREVIEW)return say('Preview: read only. Nothing was changed.');return caseDlg(b.dataset.id,b.dataset.cact);}
+  if(b.dataset.cmen){if(PREVIEW)return say('Preview: read only. Nothing was changed.');return caseMenDlg(b.dataset.id,b.dataset.cmen);}});
 // Account Billing tab: this person's payments (admin_money_list by payer).
 let BIL={};
 async function loadBil(id){BIL[id]={loading:true};const {data,error}=await sb.rpc('admin_money_list',{p_view:'all',p_payer:id});BIL[id]=error?{err:error.message||'error'}:{list:data||[]};if(cur==='accounts')render();}
