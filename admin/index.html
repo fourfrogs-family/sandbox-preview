@@ -1338,13 +1338,16 @@ function cases(){
   return head('Cases',tools,true)+`<p class="mut" style="margin:0 0 8px">Problems people bring us, by email, phone or a request. Keepers never see cases. A confidential case is resolved only by a reviewer outside it. People without an account reach us at ${esc('ribbit@fourfrogs.family')}: open a case for them here.</p>`+
     `<div class="grid">`+box(`Cases <span class="mut" id="caseN">${esc(caseF)} ${L&&L.list?L.list.length:''}</span>`,fl+body,'w')+`</div>`;
 }
+const CASEERASED='Text erased with an account.';   // 0052: set when an account's case text is erased
 function caseActs(d){
-  if(d.status==='resolved')return [['reopen','Reopen…'],['note','Add a note…']];
+  const er=d.summary===CASEERASED;
+  if(d.status==='resolved')return er?[['reopen','Reopen…']]:[['reopen','Reopen…'],['note','Add a note…']];
   const a=[];if(d.owner!==ME)a.push(['take','Take it']);
   if(d.confidential)a.push(['reviewer',d.reviewer?'Change reviewer…':'Choose a reviewer…']);
   a.push(['contacted','Contacted them…'],['waiting','Waiting on them']);
   if(d.kind==='succession'||['impersonation','safety'].includes(d.kind))a.push(['verified',d.verified_at?'Checked again…':'Checked…']);
-  a.push(['resolve','Resolve…'],d.confidential?['not_confidential','Not confidential…']:['confidential','Mark confidential'],['note','Add a note…']);
+  a.push(['resolve','Resolve…'],d.confidential?['not_confidential','Not confidential…']:['confidential','Mark confidential']);
+  if(!er)a.push(['note','Add a note…']);
   return a;
 }
 function caseV(id){
@@ -1361,7 +1364,7 @@ function caseV(id){
     ['Successor keeper',d.successor?`<a href="#accounts/${esc(d.successor.user)}">${esc(d.successor.name)}</a> <span class="mut">named ${esc(adate(d.successor.named_at))}</span>${d.successor.still_eligible?'':' '+chip('No longer an adult member','att')}`:chip('None named','att')]])):'';
   return back+head(caseTitle(d),`<button type="button" class="q" id="caseRefresh1" data-id="${esc(id)}">Refresh</button>`,true)+`<div class="grid">`+
    box('Case',kv([['Kind',esc(CASEK[d.kind]||d.kind)+(d.event?` · ${esc(CASEEV[d.event]||d.event)}`:'')],['How urgent',chip(...(SEVN[d.severity]||[d.severity,'']))],
-     ['What happened',`<span style="white-space:pre-wrap">${esc(d.summary)}</span><br><span class="mut">Staff only.</span>`],['Who',caseWho(d)],
+     ['What happened',d.summary===CASEERASED?`${chip('Text erased','att')} <span class="mut">The person it’s about or who reported it erased their account. Notes can’t be kept on this case.</span>`:`<span style="white-space:pre-wrap">${esc(d.summary)}</span><br><span class="mut">Staff only.</span>`],['Who',caseWho(d)],
      ['Status',chip(...(CASEST[d.status]||[d.status,'unk']))],['Due',caseDue(d)],['Last contact',d.last_contact_at?esc(fwhen(d.last_contact_at)):'<span class="mut">Not yet</span>'],
      ['Checked',d.verified_at?`${chip('Checked','ok')} ${esc(CMETH[d.verify_method]||d.verify_method)} <span class="mut">· ${esc(adate(d.verified_at))}</span>`:'<span class="mut">Not checked</span>'],
      ['Confidential',d.confidential?`${chip('Yes','hi')} <span class="mut">Keepers never see it.</span>`:'No'],
@@ -1374,7 +1377,7 @@ function caseV(id){
 function caseDlg(id,act){
   const d=CASED[id];if(!d||d.loading||d.err)return;
   const T={take:'Take it',reviewer:'Choose a reviewer',contacted:'Contacted them',waiting:'Waiting on them',verified:'Checked',note:'Add a note',confidential:'Mark confidential',not_confidential:'Not confidential',resolve:'Resolve',reopen:'Reopen'};
-  const note=(l,req)=>`<label for="cn">${esc(l)}${req?'':' (optional)'}</label><textarea id="cn" maxlength="2000"></textarea>`;
+  const note=(l,req)=>d.summary===CASEERASED?`<p class="mut" style="margin:0 0 6px">This case’s text was erased with an account, so notes can’t be kept on it. The step itself is still recorded.</p>`:`<label for="cn">${esc(l)}${req?'':' (optional)'}</label><textarea id="cn" maxlength="2000" aria-describedby="cnH"></textarea><p class="mut" id="cnH" style="margin:2px 0 6px">Refer to people by their account, not by name or email.</p>`;
   const out=d.staff.filter(s=>s.outside);
   const body={take:'<p style="margin:0">You’ll be the person handling this case.</p>',
     reviewer:out.length?`<label for="cr">Reviewer</label><select id="cr" class="full"><option value="">Choose…</option>${out.map(s=>`<option value="${esc(s.user)}">${esc(s.user===ME?'You':s.name)}</option>`).join('')}</select><p class="mut" style="margin:2px 0 6px">Only staff outside this case are listed: not in the family, not the person it’s about, not the person who reported it.</p>`:'<p style="margin:0">No staff member is outside this case yet. Keep it open until there is one.</p>',
@@ -1389,7 +1392,7 @@ function caseDlg(id,act){
     if(v('cn'))args.note=v('cn');
     if(act==='reviewer'){if(!v('cr')){m.textContent='Choose a reviewer.';return $('cr').focus();}args.user=v('cr');}
     if(act==='verified'){if(!v('cm')){m.textContent='Choose how you checked.';return $('cm').focus();}args.method=v('cm');}
-    if(['verified','note','not_confidential','resolve','reopen'].includes(act)&&!args.note){m.textContent='Write a note.';return $('cn').focus();}
+    if(['verified','note','not_confidential','resolve','reopen'].includes(act)&&!args.note){if(d.summary===CASEERASED){args.note='(text erased with an account)';}else{m.textContent='Write a note.';return $('cn').focus();}}
     ok.disabled=true;m.textContent='Saving…';
     const {error}=await sb.rpc('admin_case_act',{p_id:id,p_action:act,p_args:args});
     if(error){ok.disabled=false;const e=error.message||'';m.textContent=/needs a reviewer/.test(e)?'A confidential case needs a reviewer outside it first.':/only the reviewer/.test(e)?'Only the reviewer can do that.':/outside/.test(e)?'That has to be someone outside this case.':/reopen it first/.test(e)?'This case is resolved. Reopen it first.':'Couldn’t save. Check your 2-step sign-in and try again.';return;}
