@@ -1171,8 +1171,8 @@ function money(){
   if(!COV){loadCov();cov=box('Coverage','<p class="mut" style="margin:0">Loading…</p>');}
   else if(COV.loading)cov=box('Coverage','<p class="mut" style="margin:0">Loading…</p>');
   else if(COV.err)cov=box('Coverage',`<p style="margin:0">${monErr(COV.err)}</p>`);
-  else cov=box('Coverage',`<p class="mut" style="margin:0 0 6px">How long each family’s archive is paid for, up to 5 years. A missed payment never deletes or moves anything.</p>`+(COV.list.length?tbl(['Family','Paid through','Room left','Being paid now'],COV.list.map(c=>[`<a href="#archives/${esc(c.archive)}">${esc(c.archive)}</a>`,covThru(c),esc(c.room),c.hold?`${esc(OFFERN[c.hold.offer]||c.hold.offer)}, ${esc(c.hold.label)}<br>${holdAge(c.hold.since)}<br><button type="button" class="q" data-cact="release" data-fam="${esc(c.archive)}" data-hold="${esc(c.hold.id)}">Let it go…</button>`:'<span class="mut">Nobody</span>'])):'<p class="mut" style="margin:0">No time credited yet.</p>')+
-    `<div class="row" style="margin-top:8px"><button type="button" class="q" data-cact="hold">Set time aside…</button><button type="button" class="q" data-cact="founding_declined">Said no to the founding Wheel…</button><button type="button" class="q" data-cact="preview">End of free preview…</button></div>`);
+  else cov=box('Coverage',`<p class="mut" style="margin:0 0 6px">How long each family’s archive is paid for, up to 5 years. A missed payment never deletes or moves anything.</p>`+(COV.list.length?tbl(['Family','Paid through','Room left','Being paid now'],COV.list.map(c=>[`<a href="#archives/${esc(c.archive)}">${esc(c.archive)}</a>`,covThru(c),esc(c.room),c.hold?`${esc(OFFERN[c.hold.offer]||c.hold.offer)}, ${esc(c.hold.label)}<br>${holdAge(c.hold.since)}<br>${c.hold.offer==='chip_in'&&/^plink_/.test(c.hold.checkout_ref||'')?`<button type="button" class="q" data-clink="${esc(c.archive)}" data-hold="${esc(c.hold.id)}">Check the link…</button>`:`<button type="button" class="q" data-cact="release" data-fam="${esc(c.archive)}" data-hold="${esc(c.hold.id)}">Let it go…</button>`}`:'<span class="mut">Nobody</span>'])):'<p class="mut" style="margin:0">No time credited yet.</p>')+
+    `<div class="row" style="margin-top:8px"><button type="button" class="q" data-clink="">Make a Chip in link…</button><button type="button" class="q" data-cact="hold">Set time aside…</button><button type="button" class="q" data-cact="founding_declined">Said no to the founding Wheel…</button><button type="button" class="q" data-cact="preview">End of free preview…</button></div>`);
   const what=box('What each payment owes',tbl(['Payment','What we owe'],Object.keys(OFFERN).map(k=>[esc(OFFERN[k]),esc(OFFERWHAT[k])])));
   return top+`<div class="grid">`+sum+lst+cov+what+`</div>`;
 }
@@ -1203,8 +1203,51 @@ function covDlg(act,fam,hold){
     $('dlg').close();COV=null;MOND={};lastMsg=`${T}: saved.`;MONFOC=`[data-cact="${act==='release'?'hold':act}"]`;render();};
 }
 // Refusals from 0054 are already plain sentences: show them as they are.
-const covErr=e=>/left of the 5 years|nothing is left|set aside for another|founding Wheel first|take no money|hold is|shorter Wheel|demo family|no active family|Stripe checkout|preview has ended|after today/.test(e||'')?e.charAt(0).toUpperCase()+e.slice(1)+(/[.!?]$/.test(e)?'':'.'):'';
+const covErr=e=>/checkout_ref_once/.test(e||'')?'That Stripe checkout is already used for a family. Make a new one.':/left of the 5 years|nothing is left|set aside for another|founding Wheel first|take no money|hold is|shorter Wheel|demo family|no active family|Stripe checkout|preview has ended|after today/.test(e||'')?e.charAt(0).toUpperCase()+e.slice(1)+(/[.!?]$/.test(e)?'':'.'):'';
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cact]');if(b)covDlg(b.dataset.cact,b.dataset.fam,b.dataset.hold);});
+// One-use Chip in link (chip-in-checkout): sets the time aside, then makes a Stripe link for that amount that takes one payment.
+async function chipCall(body){
+  const {data,error}=await sb.functions.invoke('chip-in-checkout',{body});
+  if(!error)return {data};
+  let j={};try{j=await error.context.json();}catch(e){}
+  return {bad:j.message?covErr(j.message)||j.message:j.error==='not_open'||(error.context&&error.context.status===404)?'Chip in links aren’t switched on yet.':j.error==='stripe'?'Stripe didn’t answer as expected, so nothing more was done. Refresh the page and check before you try again.':'Couldn’t do that. Check your 2-step sign-in, refresh the page and try again.'};
+}
+const chipUrl=u=>`<label for="lu">Send this to one person</label><input id="lu" type="text" class="full" readonly value="${esc(u)}"><p style="margin:6px 0"><button type="button" class="q" id="luC">Copy the link</button></p>`;
+const chipCopy=()=>{if($('luC'))$('luC').onclick=async()=>{const i=$('lu');try{await navigator.clipboard.writeText(i.value);$('mm').textContent='Copied.';}catch(e){i.focus();i.select();$('mm').textContent='Selected. Press copy on your keyboard.';}};};
+const chipDone=(msg,foc)=>{COV=null;MOND={};MONL={};MONO=null;lastMsg=msg;MONFOC=foc;render();};
+function chipMake(){
+  dialog('Make a Chip in link',`<p style="margin:0 0 6px">Sets the time aside first, then makes a link for that amount that takes one payment.</p><label for="cf">Family code</label><input id="cf" type="text" autocomplete="off" class="full"><label for="ca">Amount before tax</label><input id="ca" type="text" inputmode="decimal" autocomplete="off" class="full"><p class="msg" id="mm" role="alert"></p>`,`<button type="button" id="dlgOk">Make the link</button>`);
+  $('dlgOk').onclick=async()=>{const m=$('mm'),ok=$('dlgOk'),fam=$('cf').value.trim().toUpperCase(),c=cents($('ca').value.trim());
+    if(!/^[A-Z]{2,6}$/.test(fam)){m.textContent='Type the family code, for example GH.';return $('cf').focus();}
+    if(!c){m.textContent='Type an amount, for example 25.00.';return $('ca').focus();}
+    ok.disabled=true;m.textContent='Making the link…';
+    const {data,bad}=await chipCall({action:'open',archive:fam,amount_cents:Number(c)});
+    if(bad){ok.disabled=false;m.textContent=bad;return;}
+    chipDone(`Link made for ${fam}. The time is set aside.`,'[data-clink=""]');
+    $('dlg').close();const back=()=>{if($('dlg').open)return;$('dlg').removeEventListener('close',back);const b=document.querySelector('[data-clink=""]');if(b)b.focus();};$('dlg').addEventListener('close',back);
+    dialog('The link is ready',chipUrl(data.url)+`<p class="mut" style="margin:0">${esc(fam)}: ${esc(data.hold.label)} set aside until they pay or you close the link.</p><p class="msg" id="mm" role="status"></p>`,'');chipCopy();};
+}
+async function chipCheck(fam,hold){
+  dialog('Chip in link for '+fam,'<p class="msg" id="mm" role="status">Asking Stripe…</p>','');
+  const {data:d,bad}=await chipCall({action:'status',archive:fam,hold});
+  if(!$('dlg').open)return;
+  // Only a link we can't check here is let go by hand; one made here is always shut in Stripe first (Security K3).
+  if(bad){if(/wasn’t made here|aren’t switched on/.test(bad)){$('dlg').close();dialog('Chip in link for '+fam,`<p class="msg" id="mm" role="alert">${esc(bad)}</p>`,'<button type="button" id="dlgOk">Let it go…</button>');$('dlgOk').onclick=()=>{$('dlg').close();covDlg('release',fam,hold);};}else $('mm').textContent=bad;return;}
+  $('dlg').close();
+  const n=d.paid+d.refunded,t=d.processing?(n?'Paid, but another bank payment is still going through. Check again later, then record them together.':'A bank payment is still going through. Check again later.'):n?(d.paid>1?`Paid ${d.paid} times. Record them, credit one, and refund the rest in Stripe.`:d.paid?'Paid. Record it, then credit the time.':'Paid, then refunded. Record it here too.')+(d.paid&&d.refunded?' Another payment was already refunded; recording covers it too.':''):d.active?'Not paid yet.':'Not paid, and the link is closed.';
+  dialog('Chip in link for '+fam,`<p style="margin:0 0 6px"><b>${usd(d.amount_cents)}</b> before tax. ${t}</p>`+(d.url&&!n&&!d.processing?chipUrl(d.url):'')+`<p class="msg" id="mm" role="alert"></p>`,
+    d.processing?'':n?`<button type="button" id="dlgOk">Record the payment${n>1?'s':''}</button>`:`<button type="button" id="dlgOk">${d.active?'Close the link and let':'Let'} the time go</button>`);
+  chipCopy();if(!$('dlgOk'))return;
+  $('dlgOk').onclick=async()=>{const m=$('mm'),ok=$('dlgOk');ok.disabled=true;m.textContent='Working…';
+    const {data:r,bad}=await chipCall({action:n?'record':'close',archive:fam,hold});
+    if(bad){ok.disabled=false;m.textContent=bad;return;}
+    $('dlg').close();
+    if(!n)return chipDone('Link closed. The time is free again.','[data-clink=""]');
+    const W={second:'Paid more than once: anything extra is under Unmatched with a note. Refund it in Stripe.',amount:'The amount isn’t what the link asked for. Look at it before you credit anything.',refunded:'Stripe has already refunded some or all of it, and that is recorded too.'};
+    COV=null;MOND={};MONL={};MONO=null;const t=['Payment recorded.',...[...new Set(r.check)].map(k=>W[k])].join(' ');
+    window.addEventListener('hashchange',()=>setTimeout(()=>say(t),0),{once:true});location.hash='money/'+r.orders[0];};   // moving pages clears messages, so say it after
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-clink]');if(b)b.dataset.clink?chipCheck(b.dataset.clink,b.dataset.hold):chipMake();});
 function monActs(d){
   if(d.next==='reverse_credit')return [d.owner!==ME&&['take','Take it'],['credit_reversed','Take the time back…'],['note','Add a note…']].filter(Boolean);
   if(d.status==='refunded'||(d.refunded_cents||0)>=d.amount_cents)return [['note','Add a note…']];
