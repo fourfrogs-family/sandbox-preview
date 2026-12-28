@@ -1165,11 +1165,13 @@ function money(){
   if(!COV){loadCov();cov=box('Coverage','<p class="mut" style="margin:0">Loading…</p>');}
   else if(COV.loading)cov=box('Coverage','<p class="mut" style="margin:0">Loading…</p>');
   else if(COV.err)cov=box('Coverage',`<p style="margin:0">${monErr(COV.err)}</p>`);
-  else cov=box('Coverage',`<p class="mut" style="margin:0 0 6px">How long each family’s archive is paid for, up to 5 years. A missed payment never deletes or moves anything.</p>`+(COV.list.length?tbl(['Family','Paid through','Room left','Being paid now'],COV.list.map(c=>[`<a href="#archives/${esc(c.archive)}">${esc(c.archive)}</a>`,covThru(c),esc(c.room),c.hold?`${esc(OFFERN[c.hold.offer]||c.hold.offer)}, ${esc(c.hold.label)}<br><button type="button" class="q" data-cact="release" data-fam="${esc(c.archive)}" data-hold="${esc(c.hold.id)}">Let it go…</button>`:'<span class="mut">Nobody</span>'])):'<p class="mut" style="margin:0">No time credited yet.</p>')+
+  else cov=box('Coverage',`<p class="mut" style="margin:0 0 6px">How long each family’s archive is paid for, up to 5 years. A missed payment never deletes or moves anything.</p>`+(COV.list.length?tbl(['Family','Paid through','Room left','Being paid now'],COV.list.map(c=>[`<a href="#archives/${esc(c.archive)}">${esc(c.archive)}</a>`,covThru(c),esc(c.room),c.hold?`${esc(OFFERN[c.hold.offer]||c.hold.offer)}, ${esc(c.hold.label)}<br>${holdAge(c.hold.since)}<br><button type="button" class="q" data-cact="release" data-fam="${esc(c.archive)}" data-hold="${esc(c.hold.id)}">Let it go…</button>`:'<span class="mut">Nobody</span>'])):'<p class="mut" style="margin:0">No time credited yet.</p>')+
     `<div class="row" style="margin-top:8px"><button type="button" class="q" data-cact="hold">Set time aside…</button><button type="button" class="q" data-cact="founding_declined">Said no to the founding Wheel…</button><button type="button" class="q" data-cact="preview">End of free preview…</button></div>`);
   const what=box('What each payment owes',tbl(['Payment','What we owe'],Object.keys(OFFERN).map(k=>[esc(OFFERN[k]),esc(OFFERWHAT[k])])));
   return top+`<div class="grid">`+sum+lst+cov+what+`</div>`;
 }
+// Time set aside never runs out by itself (0054), so say how old it is and flag it after 2 days.
+const holdAge=t=>{const d=ago(t);return `Set aside ${d<1?'today':d===1?'yesterday':d+' days ago'}`+(d>=2?' '+chip('Check it','att'):'');};
 const covThru=c=>c.waiting?'Starts after the free preview':esc(ddate(c.funded_through))+(c.lapsed?' '+chip('Ended','att'):'');
 // Before anyone pays (0054): set time aside, let it go, the founding answer, and the preview's end.
 function covDlg(act,fam,hold){
@@ -1195,7 +1197,7 @@ function covDlg(act,fam,hold){
     $('dlg').close();COV=null;MOND={};lastMsg=`${T}: saved.`;MONFOC=`[data-cact="${act==='release'?'hold':act}"]`;render();};
 }
 // Refusals from 0054 are already plain sentences: show them as they are.
-const covErr=e=>/left of the 5 years|set aside for another|founding Wheel first|take no money|hold is|shorter Wheel|demo family|no active family|Stripe checkout|preview has ended|after today/.test(e||'')?e.charAt(0).toUpperCase()+e.slice(1)+(/[.!?]$/.test(e)?'':'.'):'';
+const covErr=e=>/left of the 5 years|nothing is left|set aside for another|founding Wheel first|take no money|hold is|shorter Wheel|demo family|no active family|Stripe checkout|preview has ended|after today/.test(e||'')?e.charAt(0).toUpperCase()+e.slice(1)+(/[.!?]$/.test(e)?'':'.'):'';
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cact]');if(b)covDlg(b.dataset.cact,b.dataset.fam,b.dataset.hold);});
 function monActs(d){
   if(d.next==='reverse_credit')return [d.owner!==ME&&['take','Take it'],['credit_reversed','Take the time back…'],['note','Add a note…']].filter(Boolean);
