@@ -1195,7 +1195,7 @@ function covDlg(act,fam,hold){
     $('dlg').close();COV=null;MOND={};lastMsg=`${T}: saved.`;MONFOC=`[data-cact="${act==='release'?'hold':act}"]`;render();};
 }
 // Refusals from 0054 are already plain sentences: show them as they are.
-const covErr=e=>/left of the 5 years|founding Wheel first|take no money|hold is|shorter Wheel|demo family|no active family|Stripe checkout|preview has ended|after today/.test(e||'')?e.charAt(0).toUpperCase()+e.slice(1)+(/[.!?]$/.test(e)?'':'.'):'';
+const covErr=e=>/left of the 5 years|set aside for another|founding Wheel first|take no money|hold is|shorter Wheel|demo family|no active family|Stripe checkout|preview has ended|after today/.test(e||'')?e.charAt(0).toUpperCase()+e.slice(1)+(/[.!?]$/.test(e)?'':'.'):'';
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cact]');if(b)covDlg(b.dataset.cact,b.dataset.fam,b.dataset.hold);});
 function monActs(d){
   if(d.next==='reverse_credit')return [d.owner!==ME&&['take','Take it'],['credit_reversed','Take the time back…'],['note','Add a note…']].filter(Boolean);
