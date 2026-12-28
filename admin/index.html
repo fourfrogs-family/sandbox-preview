@@ -1120,8 +1120,8 @@ function faqHist(id){
 // Paying never changes who can see or edit a family.
 let MONL={}, MONO=null, MOND={}, COV=null, monF='Owed', MONFOC=null;
 const OFFERN={chip_in:'Chip in',founding_family:'Founding family',gift_card:'Gift card',support:'Support Four Frogs'};
-const OFFERWHAT={chip_in:'Time on one family’s Wheel. Match it to the family, then credit the time.',founding_family:'A Wheel with 1, 3 or 5 years. Email a code within 2 business days; when they use it, build the Wheel and credit the years.',gift_card:'Money to spend later. Email a code within 2 business days and keep the balance.',support:'A gift to Four Frogs. It buys nothing: no code, no time, no role.'};
-const NEXTN={match:'Match to a family',resolve:'Sort out with the payer',credit:'Credit the time',send_code:'Email the code',wait_redeem:'Waiting for them to use the code',build:'Build the Wheel and credit the years',reverse_credit:'Refunded in full: take the time back'};
+const OFFERWHAT={chip_in:'Time on one family’s whole archive: $100 is 12 months, any amount counts. Match it to the family, then credit the time.',founding_family:'A Wheel with 1, 3 or 5 years. Email a code within 2 business days; when they use it, build the Wheel and credit the years.',gift_card:'Money to spend later. Email a code within 2 business days and keep the balance.',support:'A gift to Four Frogs. It buys nothing: no code, no time, no role.'};
+const NEXTN={match:'Match to a family',resolve:'Sort out with the payer',credit:'Credit the time',send_code:'Email the code',wait_redeem:'Waiting for them to use the code',build:'Build the Wheel and credit the years',reverse_credit:'Refunded: take the unused time back'};
 const MSTAT={open:['To do','att'],done:['Done','ok'],refunded:['Refunded','na'],disputed:['Disputed','hi']};
 const MEVN={recorded:'Recorded from Stripe',taken:'Taken',matched:'Matched to a family',excluded:'Set aside (not a family we can credit)',code_sent:'Code emailed',code_reissued:'Code reissued',redeemed:'Code used',credited:'Time credited',credit_reversed:'Time taken back',gift_used:'Gift card used',refund_requested:'Refund asked for',refund_issued:'Refund recorded',dispute_opened:'Bank dispute opened',dispute_won:'Dispute won',dispute_lost:'Dispute lost',note:'Note'};
 const MONVIEW={Owed:'owed',All:'all',Refunds:'refunds',Unmatched:'unmatched'};
@@ -1165,10 +1165,38 @@ function money(){
   if(!COV){loadCov();cov=box('Coverage','<p class="mut" style="margin:0">Loading…</p>');}
   else if(COV.loading)cov=box('Coverage','<p class="mut" style="margin:0">Loading…</p>');
   else if(COV.err)cov=box('Coverage',`<p style="margin:0">${monErr(COV.err)}</p>`);
-  else cov=box('Coverage',`<p class="mut" style="margin:0 0 6px">How long each family’s Wheel is paid for. A missed payment never deletes or moves anything.</p>`+(COV.list.length?tbl(['Family','Paid through','Credits'],COV.list.map(c=>[`<a href="#archives/${esc(c.archive)}">${esc(c.archive)}</a>`,esc(ddate(c.funded_through))+(c.lapsed?' '+chip('Ended','att'):''),esc(c.credits)])):'<p class="mut" style="margin:0">No time credited yet.</p>'));
+  else cov=box('Coverage',`<p class="mut" style="margin:0 0 6px">How long each family’s archive is paid for, up to 5 years. A missed payment never deletes or moves anything.</p>`+(COV.list.length?tbl(['Family','Paid through','Room left','Being paid now'],COV.list.map(c=>[`<a href="#archives/${esc(c.archive)}">${esc(c.archive)}</a>`,covThru(c),esc(c.room),c.hold?`${esc(OFFERN[c.hold.offer]||c.hold.offer)}, ${esc(c.hold.label)}<br><button type="button" class="q" data-cact="release" data-fam="${esc(c.archive)}" data-hold="${esc(c.hold.id)}">Let it go…</button>`:'<span class="mut">Nobody</span>'])):'<p class="mut" style="margin:0">No time credited yet.</p>')+
+    `<div class="row" style="margin-top:8px"><button type="button" class="q" data-cact="hold">Set time aside…</button><button type="button" class="q" data-cact="founding_declined">Said no to the founding Wheel…</button><button type="button" class="q" data-cact="preview">End of free preview…</button></div>`);
   const what=box('What each payment owes',tbl(['Payment','What we owe'],Object.keys(OFFERN).map(k=>[esc(OFFERN[k]),esc(OFFERWHAT[k])])));
   return top+`<div class="grid">`+sum+lst+cov+what+`</div>`;
 }
+const covThru=c=>c.waiting?'Starts after the free preview':esc(ddate(c.funded_through))+(c.lapsed?' '+chip('Ended','att'):'');
+// Before anyone pays (0053): set time aside, let it go, the founding answer, and the preview's end.
+function covDlg(act,fam,hold){
+  const T={hold:'Set time aside',release:'Let it go',founding_declined:'Said no to the founding Wheel',preview:'End of free preview'}[act];
+  const ff=`<label for="cf">Family code</label><input id="cf" type="text" autocomplete="off" class="full" value="${esc(fam||'')}">`;
+  const body={hold:ff+`<label for="co">Offer</label><select id="co" class="full"><option value="chip_in">Chip in</option><option value="founding_family">Founding family</option></select>
+      <div id="cChip"><label for="ca">Amount before tax</label><input id="ca" type="text" inputmode="decimal" autocomplete="off" class="full"></div>
+      <div id="cYears" hidden><label for="cy">Years</label><select id="cy" class="full"><option>1</option><option>3</option><option>5</option></select></div>
+      <label for="cr">Stripe checkout id (optional)</label><input id="cr" type="text" autocomplete="off" class="full" aria-describedby="crh"><p class="mut" id="crh" style="margin:2px 0 6px">Do this before you send anyone a checkout. One person at a time for each family.</p>`,
+    release:`<p style="margin:0 0 6px">Only after the checkout is closed in Stripe. If it can still be paid, someone could pay for time that isn’t there.</p><label><input type="checkbox" id="cc"> The checkout is closed and can’t be paid</label>`,
+    founding_declined:`<p style="margin:0 0 6px">The family was offered the founding Wheel and said no. Their relatives can chip in from now on.</p>`+ff,
+    preview:`<label for="cd">First paid day</label><input id="cd" type="date" class="full" aria-describedby="cdh"><p class="mut" id="cdh" style="margin:2px 0 6px">All paid time waits until this day. Leave it empty if it isn’t decided. Once the day arrives it can’t be changed.</p>`}[act];
+  dialog(T,body+`<p class="msg" id="mm" role="alert"></p>`,`<button type="button" id="dlgOk">${esc(act==='preview'?'Save':T)}</button>`);
+  if($('co'))$('co').onchange=()=>{const f=$('co').value==='founding_family';$('cYears').hidden=!f;$('cChip').hidden=f;};
+  $('dlgOk').onclick=async()=>{const m=$('mm'),ok=$('dlgOk'),v=x=>$(x)?$(x).value.trim():'',a={};
+    if($('cf')){if(!/^[A-Za-z]{2,6}$/.test(v('cf'))){m.textContent='Type the family code, for example GH.';return $('cf').focus();}a.archive=v('cf').toUpperCase();}
+    if(act==='hold'){a.offer=v('co');if(a.offer==='chip_in'){const c=cents(v('ca'));if(!c){m.textContent='Type an amount, for example 25.00.';return $('ca').focus();}a.amount_cents=String(c);}else a.years=v('cy');if(v('cr'))a.checkout_ref=v('cr');}
+    if(act==='release'){if(!$('cc').checked){m.textContent='Close the checkout in Stripe first, then tick the box.';return $('cc').focus();}a.archive=fam;a.hold=hold;a.checkout_closed=true;}
+    if(act==='preview')a.first_paid_day=v('cd')||null;
+    ok.disabled=true;m.textContent='Saving…';
+    const {error}=await sb.rpc('admin_coverage_act',{p_action:act,p_args:a});
+    if(error){ok.disabled=false;m.textContent=covErr(error.message)||'Couldn’t save. Check your 2-step sign-in and try again.';return;}
+    $('dlg').close();COV=null;MOND={};lastMsg=`${T}: saved.`;MONFOC=`[data-cact="${act==='release'?'hold':act}"]`;render();};
+}
+// Refusals from 0053 are already plain sentences: show them as they are.
+const covErr=e=>/left of the 5 years|founding Wheel first|take no money|hold is|shorter Wheel|demo family|no active family|Stripe checkout|preview has ended|after today/.test(e||'')?e.charAt(0).toUpperCase()+e.slice(1)+(/[.!?]$/.test(e)?'':'.'):'';
+document.addEventListener('click',e=>{const b=e.target.closest('[data-cact]');if(b)covDlg(b.dataset.cact,b.dataset.fam,b.dataset.hold);});
 function monActs(d){
   if(d.next==='reverse_credit')return [d.owner!==ME&&['take','Take it'],['credit_reversed','Take the time back…'],['note','Add a note…']].filter(Boolean);
   if(d.status==='refunded'||(d.refunded_cents||0)>=d.amount_cents)return [['note','Add a note…']];
@@ -1201,12 +1229,12 @@ function moneyV(id){
      ...(d.code_last4?[['Code',`•••• ${esc(d.code_last4)}${d.redeemed_at?` · used ${esc(adate(d.redeemed_at))}`:d.offer==='founding_family'?' · not used yet':''}`]]:[]),
      ...(d.offer==='gift_card'?[['Balance left',esc(usd(d.balance_cents,d.currency))]]:[]),
      ...(d.refunded_cents?[['Refunded',esc(usd(d.refunded_cents,d.currency))]]:[]),
-     ...(c?[['Time credited',(c.reversed_at?`<s>${esc(c.days)} days, ${esc(ddate(c.starts_on))} to ${esc(ddate(c.ends_on))}</s> ${chip('Taken back','na')} <span class="mut">${esc(adate(c.reversed_at))}</span>`:`${esc(c.days)} days, ${esc(ddate(c.starts_on))} to ${esc(ddate(c.ends_on))}`)+`<br><span class="mut">${c.rule==='founding_years'?'Founding years × 365 days':'Chip in: days chosen by staff'}. Family paid through ${d.funded_through?esc(ddate(d.funded_through)):'no date'}.</span>`]]:[]),
+     ...(c?[['Time credited',`${esc(c.label)}${c.waiting?', starts after the free preview':c.starts_on?`, ${esc(ddate(c.starts_on))} to ${esc(ddate(c.ends_on))}`:''}`+(c.taken_back?`<br>${chip('Taken back','na')} ${esc(c.taken_back)} <span class="mut">${esc(adate(c.reversed_at))}</span>`:'')+`<br><span class="mut">${c.rule==='founding_years'?'Founding years':'$100 is 12 months'}. ${d.family&&d.family.waiting?'The family’s time hasn’t started.':`Family paid through ${d.funded_through?esc(ddate(d.funded_through)):'no date'}.`}</span>`]]:[]),
      ['Status',chip(...(MSTAT[d.status]||[d.status,'unk']))+(d.next?` ${esc(NEXTN[d.next]||d.next)}`:'')],
      ['Due',monDue(d)],['Who has it',d.owner?esc(d.owner===ME?'You':d.owner_name):'<span class="mut">Nobody yet</span>']])+
      `<div class="row" style="margin-top:8px">${acts.map(([a,l],i)=>`<button type="button"${i?' class="q"':''} data-mact="${a}" data-id="${esc(id)}">${esc(l)}</button>`).join('')}</div>`+
      `<p class="mut" style="margin:6px 0 0">Refunds and disputes happen in Stripe. Record them here after Stripe shows them.</p>`,'w')+
-   box('History',d.history.length?tbl(['When','Who','What','Note'],d.history.map(h=>[esc(fwhen(h.at)),esc(h.by||''),esc(MEVN[h.kind]||h.kind)+(h.amount_cents!=null&&h.kind!=='recorded'?` <span class="mut">${esc(usd(h.amount_cents,d.currency))}</span>`:'')+(h.detail&&h.detail.archive?` <span class="mut">${esc(h.detail.archive)}</span>`:'')+(h.detail&&h.detail.last4?` <span class="mut">•••• ${esc(h.detail.last4)}</span>`:'')+(h.detail&&h.detail.days?` <span class="mut">${esc(h.detail.days)} days</span>`:''),h.note?`<span style="white-space:pre-wrap">${esc(h.note)}</span>`:'<span class="mut">—</span>'])):'<p class="mut" style="margin:0">Nothing yet.</p>','w')+`</div>`;
+   box('History',d.history.length?tbl(['When','Who','What','Note'],d.history.map(h=>[esc(fwhen(h.at)),esc(h.by||''),esc(MEVN[h.kind]||h.kind)+(h.amount_cents!=null&&h.kind!=='recorded'?` <span class="mut">${esc(usd(h.amount_cents,d.currency))}</span>`:'')+(h.detail&&h.detail.archive?` <span class="mut">${esc(h.detail.archive)}</span>`:'')+(h.detail&&h.detail.last4?` <span class="mut">•••• ${esc(h.detail.last4)}</span>`:'')+(h.detail&&h.detail.label?` <span class="mut">${esc(h.detail.label)}</span>`:''),h.note?`<span style="white-space:pre-wrap">${esc(h.note)}</span>`:'<span class="mut">—</span>'])):'<p class="mut" style="margin:0">Nothing yet.</p>','w')+`</div>`;
 }
 // Security M-1: codes are made here, 16 random characters from 32 that can't be misread (no 0, 1, I or O).
 // A short code could be guessed back from its fingerprint, so shorter ones are refused.
@@ -1224,21 +1252,21 @@ function monDlg(id,act){
   const codeF=l=>`<label for="mc">${esc(l)}</label><div class="row"><input id="mc" type="text" autocomplete="off" spellcheck="false" class="full" aria-describedby="mch" value="${esc(makeCode(d.offer))}"><button type="button" class="q" id="mcNew">New code</button><button type="button" class="q" id="mcCopy">Copy</button></div>`;
   const amt=l=>`<label for="ma">${esc(l)}</label><input id="ma" type="text" inputmode="decimal" autocomplete="off" class="full" aria-describedby="mah"><p class="mut" id="mah" style="margin:2px 0 6px">In ${esc((d.currency||'usd').toUpperCase())}, for example 25.00.</p>`;
   const left=d.amount_cents-(d.refunded_cents||0), c0=d.coverage, onceKey=(crypto.randomUUID?crypto.randomUUID():null);   // one key per dialog: a retried save counts once (Security L-2)
-  const founding=d.offer==='founding_family', start=d.funded_through&&new Date(d.funded_through+'T12:00:00')>=new Date()?'the day after '+ddate(d.funded_through):'today';
+  const founding=d.offer==='founding_family', hd=d.family&&d.family.hold&&d.family.hold.offer===d.offer?d.family.hold:null;
   const body={take:'<p style="margin:0">You’ll be the person fulfilling this payment.</p>',
     match:`<label for="mf">Family code</label><input id="mf" type="text" autocomplete="off" class="full" aria-describedby="mfh" value="${esc(d.archive||'')}"><p class="mut" id="mfh" style="margin:2px 0 6px">For a Chip in, Stripe shows what they wrote for “Whose family Wheel is this for?”. Never a demo family.</p>`,
     exclude:'<p style="margin:0 0 6px">Use this when the payment can’t go to a family, for example one we can’t find or the demo family. Then sort it out with the payer, or refund it.</p>'+note('Why (staff only)',1),
     code_sent:codeF('Their code')+`<p class="mut" id="mch" style="margin:2px 0 6px">Copy it into your email to them, then save. Only a fingerprint and the last 4 characters are kept, so the whole code can’t be shown again. Old 8-character codes are too easy to guess and aren’t accepted.</p>`,
     code_reissued:codeF('Their new code')+`<p class="mut" id="mch" style="margin:2px 0 6px">Copy it into your email to them, then save. The old code stops counting. Only a fingerprint and the last 4 are kept.</p>`+note('Why (staff only)',1),
     redeemed:'<p style="margin:0">They used the code. Next: build their Wheel, then credit the years.</p>',
-    credit:founding?`<p style="margin:0">Credits ${esc(d.years)} year${d.years===1?'':'s'} (${esc(d.years*365)} days) to ${esc(d.archive_name||d.archive)}, starting ${esc(start)}. Do this when the Wheel is delivered.</p>`+note('Note (staff only)',0)
-      :`<label for="md">Days to credit</label><input id="md" type="number" min="1" max="3660" class="full" aria-describedby="mdh"><p class="mut" id="mdh" style="margin:2px 0 6px">Starts ${esc(start)}. There is no set rate for Chip in yet, so say how you chose the days.</p>`+note('How you chose the days (staff only)',1),
+    credit:`<p style="margin:0 0 6px">Adds <b>${founding?`${esc(d.years)} year${d.years===1?'':'s'}`:esc(d.would_credit||'')}</b> to the whole ${esc(d.archive_name||d.archive||'')} archive, after any time already paid for and never during the free preview.${founding?' Do this when the Wheel is delivered.':' Tax and refunds add no time.'}</p>`+
+      (hd?`<label><input type="checkbox" id="mh" checked> This is the payment we set ${esc(hd.label)} aside for</label>`:'')+note('Note (staff only)',0),
     gift_used:amt(`Amount used (balance ${usd(d.balance_cents,d.currency)})`)+note('What it was used for (staff only)',1),
     refund_requested:amt('Amount they asked for')+note('What they said (staff only)',1),
     refund_issued:'<p style="margin:0 0 6px">Refund in Stripe first. This only records it.</p>'+amt(`Amount refunded (up to ${usd(d.offer==='gift_card'?Math.min(left,d.balance_cents):left,d.currency)})`)+note('Why (staff only)',1),
     dispute_opened:'<p style="margin:0 0 6px">Nothing else can be done to this payment until the dispute closes.</p>'+note('Stripe dispute details (staff only)',1),
     dispute_won:note('What happened (staff only)',1),
-    credit_reversed:`<p style="margin:0 0 6px">This payment was refunded in full, so the ${c0?esc(c0.days):''} days credited to ${esc(d.archive_name||d.archive||'the family')} stop counting. The family’s paid-through date moves back.</p>`+note('Why (staff only)',1),
+    credit_reversed:`<p style="margin:0 0 6px">The refund covers time credited to ${esc(d.archive_name||d.archive||'the family')}. This takes back the part that is refunded and not used yet. Other people’s payments aren’t touched.</p>`+note('Why (staff only)',1),
     dispute_lost:'<p style="margin:0 0 6px">The bank took the money back. This records the rest of the payment as refunded.</p>'+note('What happened (staff only)',1),
     note:note('Note (staff only)',1)}[act];
   dialog(T[act],body+`<p class="msg" id="mm" role="alert"></p>`,`<button type="button" id="dlgOk">${esc(T[act])}</button>`);
@@ -1246,16 +1274,16 @@ function monDlg(id,act){
     $('mcCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('mc').value);$('mm').textContent='Copied.';}catch(e){$('mc').select();$('mm').textContent='Select the code and copy it.';}};}
   $('dlgOk').onclick=async()=>{const v=x=>$(x)?$(x).value.trim():'';const ok=$('dlgOk'),m=$('mm'),args={};
     if(v('mn'))args.note=v('mn');
-    const needNote=['exclude','credit_reversed','code_reissued','gift_used','refund_requested','refund_issued','dispute_opened','dispute_won','dispute_lost','note'].includes(act)||(act==='credit'&&!founding);
+    const needNote=['exclude','credit_reversed','code_reissued','gift_used','refund_requested','refund_issued','dispute_opened','dispute_won','dispute_lost','note'].includes(act);
     if(act==='match'){if(!/^[A-Za-z]{2,6}$/.test(v('mf'))){m.textContent='Type the family code, for example GH.';return $('mf').focus();}args.archive=v('mf').toUpperCase();}
     if(act==='code_sent'||act==='code_reissued'){const c=v('mc');if(codeBody(c).length<16){m.textContent='Codes need 16 characters after WHEEL- or GIFT-. Press New code.';return $('mc').focus();}try{Object.assign(args,await codeHash(c));}catch(e){m.textContent='This browser can’t check codes safely. Use an up-to-date browser.';return;}}
-    if(act==='credit'&&!founding){if(!/^\d{1,4}$/.test(v('md'))||+v('md')<1||+v('md')>3660){m.textContent='Type 1 to 3660 days.';return $('md').focus();}args.days=v('md');}
+    if(act==='credit'&&hd&&$('mh').checked)args.hold=hd.id;
     if(['gift_used','refund_requested','refund_issued'].includes(act)){const c=cents(v('ma'));if(!c){m.textContent='Type an amount, for example 25.00.';return $('ma').focus();}args.amount_cents=String(c);}
     if(act==='gift_used'||act==='refund_issued'){if(!onceKey){m.textContent='This browser can’t record this safely. Use an up-to-date browser.';return;}args.key=onceKey;}
     if(needNote&&!args.note){m.textContent='Write a note.';return $('mn').focus();}
     ok.disabled=true;m.textContent='Saving…';
     const {error}=await sb.rpc('admin_money_act',{p_id:id,p_action:act,p_args:args});
-    if(error){ok.disabled=false;const e=error.message||'';m.textContent=/demo family/.test(e)?'That’s a demo family. Money never goes to it.':/no active family/.test(e)?'No active family has that code.':/another payment/.test(e)?'That code belongs to another payment. Check you typed the right one.':/balance|left to refund/.test(e)?'That’s more than is left.':/dispute/.test(e)?'Close the dispute first.':/already/.test(e)?'Already done. Refresh to see it.':/refunded/.test(e)?'This payment was refunded.':'Couldn’t save. Check your 2-step sign-in and try again.';return;}
+    if(error){ok.disabled=false;const e=error.message||'';m.textContent=covErr(e)?covErr(e):/demo family/.test(e)?'That’s a demo family. Money never goes to it.':/no active family/.test(e)?'No active family has that code.':/another payment/.test(e)?'That code belongs to another payment. Check you typed the right one.':/balance|left to refund/.test(e)?'That’s more than is left.':/dispute/.test(e)?'Close the dispute first.':/already/.test(e)?'Already done. Refresh to see it.':/refunded/.test(e)?'This payment was refunded.':'Couldn’t save. Check your 2-step sign-in and try again.';return;}
     $('dlg').close();delete MOND[id];MONL={};MONO=null;COV=null;HOMEQ&&loadHome();lastMsg=`${T[act]}: saved.`;MONFOC=`[data-mact="${CSS.escape(act)}"]`;render();};
 }
 function monRecDlg(){
@@ -1454,7 +1482,7 @@ function succBox(code,d){const s=SUCC[code];let v;
     (s.open_succession&&s.open_succession.length?'<br>'+s.open_succession.map(c=>`<a href="#cases/${esc(c.id)}">${esc(CASEEV[c.event]||c.event)}</a> ${chip('Open','att')}`).join('<br>'):'');
   return v;}
 function fundBox(code){if(!COV){loadCov();return '<span class="mut">Checking…</span>';}if(COV.loading)return '<span class="mut">Checking…</span>';if(COV.err)return '<span class="mut">Couldn’t check</span>';
-  const c=COV.list.find(x=>x.archive===code);return c?`Paid through ${esc(ddate(c.funded_through))}${c.lapsed?' '+chip('Ended','att'):''} <span class="mut">· <a href="#money">Money</a></span>`:'<span class="mut">No time paid for yet</span>';}
+  const c=COV.list.find(x=>x.archive===code);return c&&c.credits?`${c.waiting?'Paid time starts after the free preview':'Paid through '+covThru(c)} <span class="mut">· <a href="#money">Money</a></span>`:'<span class="mut">No time paid for yet</span>';}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.casef){caseF=b.dataset.casef;CASEFOC=`[data-casef="${CSS.escape(caseF)}"]`;render();document.querySelector(CASEFOC)?.focus({preventScroll:true});if(CASEL[caseF]&&!CASEL[caseF].loading)CASEFOC=null;return;}
   if(b.id==='caseRefresh'){CASEL={};CASEFOC='#caseRefresh';render();return;}
