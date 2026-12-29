@@ -88,7 +88,7 @@ table.kv thead{display:none}table.kv td:first-child{color:var(--mut);width:42%}
 .filters{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 16px;align-items:center}
 .aff{margin:6px 0 12px}.aff summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
 .afg{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 12px;margin:4px 0 8px}.afc{display:flex;align-items:flex-end;min-height:44px}
-a.chipa{text-decoration:none}.nw{white-space:nowrap}
+a.chipa{text-decoration:none}.nw{white-space:nowrap}.fr{display:flex;align-items:center;min-height:44px;line-height:1.25}
 .filters button{font-size:15px}
 .filters button[aria-pressed]{background:transparent;color:var(--ink);border-color:transparent;font-weight:400}
 .filters button[aria-pressed=true]{background:var(--rib);border-color:var(--pond);font-weight:600}
@@ -655,8 +655,8 @@ function accounts(){
   if(ACC.err)return head('Accounts',refresh,true)+box('Couldn’t load',`<p style="margin:0">${/function|schema cache/i.test(ACC.err)?'Accounts aren’t switched on for this database yet.':'Couldn’t load the accounts. This needs your 2-step sign-in. Try Refresh.'}</p>`,'w');
   const s=ACC.sum, u=s.uploads||{}, ib=u.items_by_status||{}, r=s.roles||{}, sg=u.suggestions_by_kind||{};
   const list=accSort(ACC.list.filter(accMatch));
-  const fam=a=>accFam(a).map(x=>`<a href="#archives/${esc(x.fam)}">${esc(x.fam)}</a>`).join('<br>')||'<span class="mut">No family yet</span>';
-  const role=a=>accFam(a).map(x=>`<span class="nw">${esc(ROLEN[x.role]||x.role)}${x.inv?' <span class="mut">(invited)</span>':''}</span>`).join('<br>')||'<span class="mut">—</span>';
+  const fam=a=>accFam(a).map(x=>`<span class="fr"><a href="#archives/${esc(x.fam)}">${esc(x.fam)}</a></span>`).join('')||'<span class="mut">No family yet</span>';
+  const role=a=>accFam(a).map(x=>`<span class="fr nw">${esc(ROLEN[x.role]||x.role)}${x.inv?' <span class="mut">(invited)</span>':''}</span>`).join('')||'<span class="mut">—</span>';
   return head('Accounts',`<span class="mut">As of ${esc(fwhen(s.as_of))}</span>${refresh}`,true)+`<div class="grid">`+
   box('Accounts',kv([['Accounts',`<b>${esc(s.accounts)}</b>`+(s.placeholder_signins?` <span class="mut">(+${esc(s.placeholder_signins)} test sign-ins not counted)</span>`:'')],
     ['New',`${esc(s.new_7d)} this week · ${esc(s.new_30d)} this month`],['Signed in',`${esc(s.active_7d)} this week · ${esc(s.active_30d)} this month`],
@@ -671,7 +671,7 @@ function accounts(){
   box(`Every account <span class="mut" id="accN" role="status">${list.length} of ${ACC.list.length}</span>`,accFilters()+
     tbl(['Account','Family','Role','Joined','Last signed in','Sent','Review','Paid'],list.map(a=>[
       `<a href="#accounts/${esc(a.id)}">${esc(a.display_name||a.email)}</a>${a.display_name?`<br><span class="mut">${esc(a.email)}</span>`:''}${a.staff?' '+chip('Staff','unk'):''}${a.notes?` <a href="#accounts/${esc(a.id)}/cases" class="chipa" title="Staff notes">${chip(`${a.notes} note${a.notes===1?'':'s'}`,'att')}</a>`:''}${a.blocked?' '+chip('Blocked','hi'):''}${a.confirmed?'':' '+chip('Email not confirmed','unk')}${closOf(a.id)?' '+closChip(closOf(a.id)):''}`,
-      fam(a),role(a),esc(adate(a.created_at)),esc(adate(a.last_sign_in_at)),accSent(a),accItems(a.items),accPaid(a)]))+
+      fam(a),role(a),`<span class="nw">${esc(adate(a.created_at))}</span>`,`<span class="nw">${esc(adate(a.last_sign_in_at))}</span>`,accSent(a),accItems(a.items),accPaid(a)]))+
     `<p class="mut" id="accNone"${list.length?' hidden':''}>No accounts match.</p>`,'w')+`</div>`;
 }
 function accountV(id){
