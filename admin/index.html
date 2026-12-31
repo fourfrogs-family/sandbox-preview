@@ -629,7 +629,7 @@ function accSent(a){if(!a.batches&&!accMile(a))return '<span class="mut">None</s
   if(accMile(a))bits.push(`${accMile(a)} milestone${accMile(a)===1?'':'s'}`);
   return (a.files?`${esc(a.files)} file${a.files===1?'':'s'} in ${esc(a.batches)} send${a.batches===1?'':'s'}`:'')+(bits.length?`<br><span class="mut">${esc(bits.join(' · '))}</span>`:'');}
 function accPaid(a){const p=accPay(a);if(!p)return '<span class="mut">—</span>';
-  return p==='paid'?chip('Paid','ok')+`<br><span class="mut">${esc(adate(a.payments.last_paid_at))}</span>`:p==='disputed'?chip('Disputed','hi'):p==='refunded'?chip('Refunded','unk'):'<span class="mut">Not paid</span>';}
+  return p==='paid'?chip('Paid','ok')+`<br><span class="mut">${esc(adate(a.payments.last_paid_at))}</span>`:p==='disputed'?chip('Disputed','hi'):p==='refunded'?chip('Refunded','unk'):'<span class="mut">None</span>';}
 function accFilters(){const f=AF,fams=[...new Set((ACC.list||[]).flatMap(a=>accFam(a).map(x=>x.fam)))].sort();
   const sel=(id,l,opts,v)=>`<div><label for="${id}">${l}</label><select id="${id}" class="full" data-af="${id}">${opts.map(([k,t])=>`<option value="${esc(k)}"${v===k?' selected':''}>${esc(t)}</option>`).join('')}</select></div>`;
   const dt=(id,l,v)=>`<div><label for="${id}">${l}</label><input id="${id}" type="date" class="full" data-af="${id}" value="${esc(v)}"></div>`;
@@ -642,7 +642,7 @@ function accFilters(){const f=AF,fams=[...new Set((ACC.list||[]).flatMap(a=>accF
     sel('afFam','Family',[['','Any'],...fams.map(c=>[c,c])],f.fam)+
     sel('afFiles','Sent',[['','Any'],['any','Sent files'],['none','Sent nothing'],['photos','Sent photos'],['documents','Sent documents'],['milestones','Added milestones']],f.files)+
     sel('afReview','Review',[['','Any'],['awaiting_review','Waiting for review'],['needs_clarification','Needs more info'],['accepted','Approved'],['declined','Not approved'],['deferred','Held for later']],f.review)+
-    sel('afPaid','Payment',[['','Any'],['paid','Paid'],['unpaid','Not paid'],['refunded','Refunded or disputed']],f.paid)+
+    sel('afPaid','Payment',[['','Any'],['paid','Paid'],['unpaid','None'],['refunded','Refunded or disputed']],f.paid)+
     dt('afJFrom','Joined from',f.jFrom)+dt('afJTo','Joined to',f.jTo)+dt('afSFrom','Last signed in from',f.sFrom)+dt('afSTo','Last signed in to',f.sTo)+
     `<div class="afc"><label class="chk" style="font-weight:400;display:flex;gap:8px;align-items:center"><input type="checkbox" id="afNote" data-af="afNote"${f.note?' checked':''}> Has a staff note</label></div>`+
     `</div><div class="row"><button type="button" class="q" id="afReset">Clear filters</button></div></details>`;}
