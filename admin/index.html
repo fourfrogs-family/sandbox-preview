@@ -569,7 +569,7 @@ function closeReqDlg(id,uid){
   dialog('Close this account?',`<p style="margin:0 0 8px">This signs them out everywhere and takes them out of every family straight away. What they added stays with the family.</p><p style="margin:0 0 8px"><b>They have 30 days to change their mind</b> by signing in and pressing Keep my account. After that their sign-in is erased for good.</p><p class="mut" style="margin:0">Then record the account as closed, with the message they’ll see.</p><p class="msg" id="amsg" role="alert"></p>`,`<button type="button" id="dlgOk">Close their account</button>`);
   $('dlgOk').onclick=async()=>{$('dlgOk').disabled=true;const {data,error}=await sb.rpc('admin_account_close',{p_request:id});
     if(error){$('amsg').textContent=actErr(error);$('dlgOk').disabled=false;return;}
-    $('dlg').close();lastMsg=`Account closed. It will be erased on ${adate(data.erase_after)} unless they keep it. Now record it as closed on this request.`;CLOS=null;delete REQD[id];ACC=null;ACTFOC='[data-ract="done"]';render();};
+    $('dlg').close();lastMsg=`Account closed. It will be erased on ${adate(data.erase_after)} unless they keep it. ${hoOn(REQD[id])?'Now tell them, then record how on this request.':'Now record it as closed on this request.'}`;CLOS=null;delete REQD[id];ACC=null;ACTFOC='[data-hand],[data-ract="done"]';render();};
 }
 function holdDlg(uid){
   dialog('Keep staff notes',`<p style="margin:0 0 8px">Staff notes about this person are deleted when the account is erased. Keep them longer only when there’s a reason.</p>`+
@@ -678,6 +678,18 @@ const STATR={received:['New','att'],verifying:['Waiting for identity','unk'],in_
 const DONEW={access:'Record copy provided',correction:'Record correction made',close_account:'Record account closed',deletion:'Record information removed',withdraw_consent:'Record permission withdrawn',other:'Record reply sent outside'};
 const METHODS={signed_in:'They asked while signed in to their account',account_email:'They replied from their account email',video_call:'Video call',keeper_vouched:'Their keeper vouched for them',documents:'Documents they sent',other:'Other (say how)'};
 const ACTWORDS={'admin.request_take':'Assigned','admin.request_check':'Asked them to confirm it’s them','admin.request_verified':'Identity confirmed','admin.request_done':'Outcome recorded','admin.request_refuse':'Recorded that we couldn’t help','admin.request_reopen':'Reopened','admin.request_confidential':'Marked confidential','admin.request_not_confidential':'No longer confidential'};
+// Getting the answer to the person (0058, Council fix 4). Shown only when the database keeps it; without 0058 the page works as before.
+const HWAY={email:'email',phone:'phone',post:'post',in_person:'in person',shared_link:'a private link',other:'another way'};
+const HWHY={bounced:'the email came back',wrong_contact:'the address or number was wrong',no_answer:'no answer',could_not_open:'they couldn’t open it',other:'another reason'};
+const hoOn=r=>!!r&&typeof r.handoff==='object'&&r.handoff!==null, hoStep=r=>hoOn(r)?r.handoff.step:null;
+const hoBy=w=>w==='in_person'?'in person':'by '+(HWAY[w]||w);
+const HTOLD=['access','close_account'];   // these need a recorded handover before they can be finished
+const hoBlock=r=>hoOn(r)&&(hoStep(r)==='failed'||HTOLD.includes(r.kind)&&!['sent','reached'].includes(hoStep(r)));
+function hoWords(r){const h=r.handoff,at=h.step?` <span class="mut">· ${esc(h.by||'')} · ${esc(fwhen(h.at))}</span>`:'';
+  return h.step==='prepared'?chip('Copy ready, not sent yet','att')+at:h.step==='sent'?`${chip('Sent','ok')} ${esc(hoBy(h.way))}. They haven’t confirmed they have it.${at}`:
+    h.step==='reached'?`${chip('They have it','ok')} ${esc(hoBy(h.way))}${at}`:h.step==='failed'?`${chip('Didn’t reach them','hi')} ${esc(HWHY[h.why]||h.why)}${at}`:
+    isOpenR(r)?'<span class="mut">Nothing sent yet</span>':'<span class="mut">How it reached them wasn’t recorded</span>';}
+const hoHist=d=>d.step==='prepared'?'Copy made and checked':d.step==='sent'?`Sent ${hoBy(d.way)}`:d.step==='reached'?`They have it (${hoBy(d.way).replace(/^by /,'')})`:`Didn’t reach them: ${HWHY[d.why]||d.why}${d.reopened?'. Opened again':''}`;
 const CAN={sign_in:'Sign in',see_family:'See the family',add_things:'Add pictures, stories and corrections',keeper_tools:'Keeper tools (review, invite, decide who joins, edit the Wheel)',pay:'Pay or sponsor'};
 const EVW={account_created:'Account made',email_confirmed:'Confirmed their email',last_sign_in:'Last signed in',adult_confirmed:'Confirmed they’re an adult',two_step_on:'Turned on 2-step sign-in',invited:'Invited',membership_ended:'Place in the family ended',contributor_added:'Given a place to add things',contributor_stopped:'Place to add things stopped',join_asked:'Asked to join',join_approved:'Keeper said yes to joining',join_declined:'Keeper said no to joining',join_withdrawn:'Withdrew their ask to join',sent:'Sent things',keeper_opened:'Keeper opened what they sent',staff_password_reset_sent:'Staff sent a password reset email',staff_note_add:'Staff added a note',staff_note_remove:'Staff removed a note'};
 const NOTIFYK={keeper:'Waiting for them as keeper',shared:'New things shared',replies:'Answers to what they added',mysteries:'New family mysteries',calendar:'Calendar reminders',features:'New Four Frogs features'};
@@ -704,7 +716,7 @@ function requests(){
    `<div class="filters" role="group" aria-label="Show">${Object.keys(REQFILT).map(t=>`<button type="button" data-reqf="${t}" aria-pressed="${reqF===t}">${REQFN[t]||t} <span class="mut">${REQ.list.filter(REQFILT[t]).length}</span></button>`).join('')}</div>`+
    `<div class="grid">`+box(`${esc(REQFN[reqF]||reqF)} <span class="mut">${list.length}</span>`,list.length?tbl(['Request','From','Answer by','Status','Assigned to'],list.map(r=>[
      `<a href="#requests/${esc(r.id)}" id="${esc(r.id)}">${esc(KINDR[r.kind]||r.kind)}</a>${r.confidential?' '+chip('Confidential','hi'):''}<br><span class="mut">Sent ${esc(adate(r.created_at))}${r.archive?' · '+esc(famName(r.archive)):''}</span>`,
-     who(r),dueW(r),chip(...(STATR[r.status]||[r.status,'unk']))+(r.verified_at?' '+chip('Identity confirmed','ok'):''),r.owner?esc(r.owner===ME?'You':r.owner_name):'<span class="mut">Unassigned</span>'])):`<p class="mut" style="margin:0">${reqF==='Open'?'No open requests. Nobody is waiting on you.':'None.'}</p>`,'w')+`</div>`;
+     who(r),dueW(r),chip(...(STATR[r.status]||[r.status,'unk']))+(r.verified_at?' '+chip('Identity confirmed','ok'):'')+(hoStep(r)==='failed'?' '+chip('Didn’t reach them','hi'):''),r.owner?esc(r.owner===ME?'You':r.owner_name):'<span class="mut">Unassigned</span>'])):`<p class="mut" style="margin:0">${reqF==='Open'?'No open requests. Nobody is waiting on you.':'None.'}</p>`,'w')+`</div>`;
 }
 function requestV(id){
   const back=backLink('requests','All requests'), d=REQD[id];
@@ -712,21 +724,28 @@ function requestV(id){
   if(d.loading)return back+head('Request','')+loadBox('Loading…');
   if(d.err)return back+head('Request','')+box('Couldn’t load',`<p style="margin:0">Couldn’t open this request. It may not exist, or your 2-step sign-in has ended.</p>`,'w');
   const open=isOpenR(d), mine=d.owner&&d.owner===ME, needCheck=['access','deletion','close_account','withdraw_consent'].includes(d.kind);
-  const acts=open?[!mine&&['take','Assign to me'],d.status!=='verifying'&&!d.verified_at&&['check','Waiting for them to confirm it’s them…'],!d.verified_at&&['verified','Record identity check…'],!(needCheck&&!d.verified_at)&&['done',(DONEW[d.kind]||DONEW.other)+'…'],['refuse','Explain why we can’t help…']].filter(Boolean):[['reopen','Reopen…']];
+  const acts=open?[!mine&&['take','Assign to me'],d.status!=='verifying'&&!d.verified_at&&['check','Waiting for them to confirm it’s them…'],!d.verified_at&&['verified','Record identity check…'],!(needCheck&&!d.verified_at)&&!hoBlock(d)&&['done',(DONEW[d.kind]||DONEW.other)+'…'],['refuse','Explain why we can’t help…']].filter(Boolean):[['reopen','Reopen…']];
+  const checkedOk=!needCheck||d.verified_at, hs=hoStep(d), hand=!hoOn(d)?[]:[
+    open&&checkedOk&&d.kind==='access'&&!d.handoff.prepared&&['prepared','Record copy ready…'],
+    open&&checkedOk&&(d.kind!=='access'||d.handoff.prepared)&&!['sent','reached'].includes(hs)&&['sent',hs==='failed'?'Record that you sent it again…':'Record that you sent it…'],
+    hs==='sent'&&['reached','They have it…'],['sent','reached'].includes(hs)&&['failed','It didn’t reach them…']].filter(Boolean);
   acts.push([d.confidential?'not_confidential':'confidential',d.confidential?'Not confidential':'Mark confidential']);
   return back+head(KINDR[d.kind]||d.kind,`<button type="button" class="q" id="reqRefresh1" data-id="${esc(id)}">Refresh</button>`)+`<div class="grid">`+
    box('Request',kv([['From',who(d)],['Asked for',esc(KINDR[d.kind]||d.kind)+(KINDHOW[d.kind]?`<br><span class="mut">${esc(KINDHOW[d.kind])}</span>`:'')],['Their words',d.details?`<span style="white-space:pre-wrap">${esc(d.details)}</span>`:'<span class="mut">Nothing written</span>'],
      ['Sent',esc(adate(d.created_at))],['Answer by',dueW(d)],['Status',chip(...(STATR[d.status]||[d.status,'unk']))],['Assigned to',d.owner?esc(mine?'You':d.owner_name):'<span class="mut">Unassigned</span>'],
      ['Identity',d.verified_at?`${chip('Identity confirmed','ok')} ${esc(METHODS[d.verify_method]||d.verify_method)} <span class="mut">· ${esc(d.verified_by_name||'')} · ${esc(adate(d.verified_at))}</span>`:needCheck?chip('Not confirmed yet','att'):'<span class="mut">Not checked (not needed for this kind)</span>'],
+     ...(hoOn(d)?[['Reply',hoWords(d)]]:[]),
      ...(d.archive?[['Family',`<a href="#archives/${esc(d.archive)}">${famLab(d.archive)}</a>`]]:[]),['Confidential',d.confidential?`${chip('Yes','hi')} <span class="mut">The family’s keeper can’t see it.</span>`:'No'],
      ...(!open?[['Message shown in My account',d.message?esc(d.message):'<span class="mut">None</span>'],['Closed',`${esc(adate(d.closed_at))} by ${esc(d.closed_by_name||'')}`]]:[])])+
      `<div class="row" style="margin-top:8px">${acts.map(([a,l],i)=>`<button type="button"${i?' class="q"':''} data-ract="${a}" data-id="${esc(id)}">${esc(l)}</button>`).join('')}</div>`+
+     (hand.length?`<p style="margin:10px 0 4px"><b>Getting it to them</b></p><div class="row">${hand.map(([a,l])=>`<button type="button" class="q" data-hand="${a}" data-id="${esc(id)}">${esc(l)}</button>`).join('')}</div>`:'')+
+     (open&&checkedOk&&hoBlock(d)?`<p class="mut" style="margin:6px 0 0">${hs==='failed'?'It didn’t reach them, so this stays open. The answer-by date hasn’t moved. Try another way, or explain why we can’t help.':d.kind==='access'?'You can finish this once the copy is ready and you’ve recorded that you sent it.':'They can’t read My account once it’s closed, so record how you told them before finishing.'}</p>`:'')+
      (open&&needCheck&&!d.verified_at?`<p class="mut" style="margin:6px 0 0">A copy, closing a sign-in, removing information or a withdrawal can only be finished after you’ve recorded how you checked it’s really them.</p>`:''),'w')+
    (d.kind==='close_account'&&d.requester?box('Close their account',(()=>{const c=closOf(d.requester);
      return c?`<p style="margin:0">${closChip(c)} ${c.erased_at?'':'They can keep it by signing in before then.'}</p>`:
       open&&d.verified_at?`<p style="margin:0 0 6px">Signs them out everywhere and takes them out of every family. They have 30 days to keep it, then it’s erased.</p><div class="row"><button type="button" id="rqClose" data-id="${esc(id)}" data-user="${esc(d.requester)}">Close their account…</button></div>`:
       `<p class="mut" style="margin:0">${open?'Check it’s really them first.':'This request is closed.'}</p>`;})(),'w'):'')+
-   box('History',d.history.length?tbl(['When','Who','What'],d.history.map(h=>[esc(fwhen(h.at)),esc(h.by||''),esc(ACTWORDS[h.action]||h.action)+(h.detail&&h.detail.method?` <span class="mut">(${esc(METHODS[h.detail.method]||h.detail.method)})</span>`:'')])):'<p class="mut" style="margin:0">Nothing done yet.</p>')+
+   box('History',d.history.length?tbl(['When','Who','What'],d.history.map(h=>[esc(fwhen(h.at)),esc(h.by||''),esc(h.action==='admin.request_handoff'&&h.detail?hoHist(h.detail):ACTWORDS[h.action]||h.action)+(h.detail&&h.detail.method?` <span class="mut">(${esc(METHODS[h.detail.method]||h.detail.method)})</span>`:'')])):'<p class="mut" style="margin:0">Nothing done yet.</p>')+
    box('Staff notes',d.notes.length?`<ul class="lst">${d.notes.map(n=>`<li><span style="white-space:pre-wrap">${esc(n.body)}</span><br><span class="mut">${esc(n.by)} · ${esc(fwhen(n.at))}</span></li>`).join('')}</ul>`:'<p class="mut" style="margin:0">No notes. Notes are for staff only.</p>')+`</div>`;
 }
 function reqDlg(id,act){
@@ -735,7 +754,7 @@ function reqDlg(id,act){
   const body={take:`<p style="margin:0">You’ll be the person answering this request.</p>`,
     check:`<p style="margin:0 0 6px">This marks the request as waiting on them. Nothing is sent from here: write to them from your own email and ask them to confirm.</p><label for="rn">Note for staff (optional)</label><textarea id="rn" maxlength="2000"></textarea>`,
     verified:`<label for="rm">How did you check it’s them?</label><select id="rm" class="full"><option value="">Choose…</option>${Object.entries(METHODS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select><label for="rn">Note for staff (needed for “Other”)</label><textarea id="rn" maxlength="2000"></textarea>`,
-    done:`<p style="margin:0 0 6px">Do it first, outside this page. This only records what happened. If it didn’t reach them, leave the request open and add a staff note instead.</p><label for="rn">Staff note: what you did, how it reached them and when</label><textarea id="rn" maxlength="2000" aria-describedby="rnh"></textarea><p class="mut" id="rnh" style="margin:2px 0 6px">For example: which pages and copies you changed, and how you checked the result.</p><label for="rg">Message shown in My account</label><textarea id="rg" maxlength="2000"></textarea>`,
+    done:`<p style="margin:0 0 6px">Do it first, outside this page. This only records what happened. ${hoOn(d)?(hoStep(d)==='sent'?'They haven’t confirmed they have it. If it comes back later, record that and this opens again.':'If it didn’t reach them, leave the request open.'):'If it didn’t reach them, leave the request open and add a staff note instead.'}</p><label for="rn">Staff note: what you did, how it reached them and when</label><textarea id="rn" maxlength="2000" aria-describedby="rnh"></textarea><p class="mut" id="rnh" style="margin:2px 0 6px">For example: which pages and copies you changed, and how you checked the result.</p><label for="rg">Message shown in My account</label><textarea id="rg" maxlength="2000"></textarea>`,
     refuse:`<label for="rn">Staff note: why</label><textarea id="rn" maxlength="2000"></textarea><label for="rg">Message shown in My account</label><textarea id="rg" maxlength="2000"></textarea>`,
     reopen:`<label for="rn">Why are you reopening it? (staff only)</label><textarea id="rn" maxlength="2000"></textarea>`,
     confidential:`<p style="margin:0">Use this when the request may be about the family’s keeper. The keeper won’t be able to see it. Staff still can.</p>`,
@@ -748,8 +767,27 @@ function reqDlg(id,act){
     if(['done','refuse'].includes(act)&&!v('rg')){$('rqm').textContent='Write the message they’ll see.';return $('rg').focus();}
     ok.disabled=true;$('rqm').textContent='Saving…';
     const {error}=await sb.rpc('admin_request_act',{p_id:id,p_action:act,p_note:v('rn')||null,p_message:v('rg')||null,p_method:v('rm')||null});
-    if(error){ok.disabled=false;const m=error.message||'';$('rqm').textContent=/check it is them/.test(m)?'Check it’s really them first (Record identity check).':/closed/.test(m)?'This request is already closed. Refresh to see it.':'Couldn’t save. Check your 2-step sign-in and try again.';return;}
+    if(error){ok.disabled=false;const m=error.message||'';$('rqm').textContent=/check it is them/.test(m)?'Check it’s really them first (Record identity check).':/did not reach/.test(m)?'It didn’t reach them, so this can’t be finished yet.':/handover/.test(m)?'Record how it reached them first. Refresh to see the buttons.':/closed/.test(m)?'This request is already closed. Refresh to see it.':'Couldn’t save. Check your 2-step sign-in and try again.';return;}
     $('dlg').close();delete REQD[id];REQ=null;HOMEQ=null;delete ACCX[d.requester];lastMsg=`${T[act]}: saved.`;render();loadHome();};
+}
+function handDlg(id,step){
+  const d=REQD[id];if(!hoOn(d))return;const key=crypto.randomUUID(),copy=d.kind==='access';
+  const T={prepared:'Record copy ready',sent:'Record that you sent it',reached:'They have it',failed:'It didn’t reach them'}[step];
+  const note=(l,n)=>`<label for="hn">${l}</label><textarea id="hn" maxlength="2000"></textarea><p class="mut" style="margin:2px 0 0">${n||'Staff only. Don’t paste the copy itself here.'}</p>`;
+  const pick=(l,o)=>`<label for="hw">${l}</label><select id="hw" class="full"><option value="">Choose…</option>${o.map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select>`;
+  const body={prepared:`<p style="margin:0 0 6px">Read the copy first. Take out anything about other people that this person shouldn’t have.</p><label class="opt"><input type="checkbox" id="hc"> I checked it for other people’s information</label>`+note('Note for staff (optional)'),
+    sent:`<p style="margin:0 0 6px">Send it first, from your own email or phone. This page sends nothing.</p>`+pick(copy?'How did you send the copy?':'How did you answer them?',[['email','Email'],['post','Post'],['shared_link','A private link'],['phone','By phone, and they have it'],['in_person','In person, and they have it'],['other','Another way (say how)']])+note('Note for staff (needed for “Another way”)'),
+    reached:`<p style="margin:0">Use this when they told you they have it.</p>`+note('Note for staff (optional)'),
+    failed:`<p style="margin:0 0 6px">${isOpenR(d)?'The request stays open.':'The request opens again.'} The answer-by date doesn’t move.</p>`+pick('What happened?',[['bounced','The email came back'],['wrong_contact','The address or number was wrong'],['no_answer','No answer'],['could_not_open','They couldn’t open it'],['other','Something else (say what)']])+note('Note for staff (needed for “Something else”)')}[step];
+  dialog(T,body+`<p class="msg" id="hm" role="alert"></p>`,`<button type="button" id="dlgOk">${esc(T)}</button>`);
+  $('dlgOk').onclick=async()=>{const v=x=>$(x)?$(x).value.trim():'',ok=$('dlgOk'),w=v('hw'),say1=(t,f)=>{$('hm').textContent=t;$(f).focus();};
+    if(step==='prepared'&&!$('hc').checked)return say1('Check the copy first, then tick the box.','hc');
+    if($('hw')&&!w)return say1(step==='sent'?'Choose how you sent it.':'Choose what happened.','hw');
+    if(w==='other'&&!v('hn'))return say1(step==='sent'?'Say how you sent it.':'Say what happened.','hn');
+    ok.disabled=true;$('hm').textContent='Saving…';
+    const {error}=await sb.rpc('admin_request_handoff',{p_id:id,p_key:key,p_step:step==='sent'&&(w==='phone'||w==='in_person')?'reached':step,p_way:step==='sent'?w:step==='reached'?d.handoff.way:null,p_why:step==='failed'?w:null,p_note:v('hn')||null});
+    if(error){ok.disabled=false;const m=error.message||'';$('hm').textContent=/no account/.test(m)?'They have no account, so a note can’t be kept. Clear the note and try again.':/check it is them|prepare|sent first|nothing was|closed/.test(m)?'This request changed since you opened it. Close this and press Refresh.':'Couldn’t save. Check your 2-step sign-in and try again.';return;}
+    $('dlg').close();delete REQD[id];REQ=null;HOMEQ=null;delete ACCX[d.requester];lastMsg=`${T}: saved.`;ACTFOC='#reqRefresh1';render();loadHome();};
 }
 // ---- account tabs
 const ATABS=[['overview','Overview'],['roles','Wheels & roles'],['consent','Profiles & permissions'],['activity','What happened'],['cases','Cases & notes'],['billing','Payments']];
@@ -805,6 +843,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.id==='reqRefresh'){REQ=null;render();return;}
   if(b.id==='reqRefresh1'){delete REQD[b.dataset.id];render();return;}
   if(b.dataset.ract){return reqDlg(b.dataset.id,b.dataset.ract);}
+  if(b.dataset.hand){return handDlg(b.dataset.id,b.dataset.hand);}
   if(b.id==='rqClose'){return closeReqDlg(b.dataset.id,b.dataset.user);}
   if(b.dataset.noterm){const id=b.dataset.id,nid=b.dataset.noterm;
     dialog('Remove this note?','<p style="margin:0">It disappears from this page. It is kept in the record, with who removed it.</p><p class="msg" id="nrm" role="alert"></p>','<button type="button" id="dlgOk">Remove</button>');
