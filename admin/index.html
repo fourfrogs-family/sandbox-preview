@@ -142,7 +142,7 @@ section.dragging{opacity:.45}
 .now{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;margin:0 0 12px}.now dt{color:var(--mut)}.now dd{margin:0}
 ul.res{list-style:none;padding:0;margin:0}ul.res li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;border-bottom:1px solid var(--line)}ul.res li:last-child{border-bottom:0}
 @container (max-width:560px){
- td .s,td .chip{white-space:normal}td,td a,td .t,td .s,li a{overflow-wrap:anywhere;min-width:0;max-width:100%}
+ td .s,td .chip{white-space:normal}.stack td,.stack td :is(a,.t,.s),td:not(:first-child),td:not(:first-child) :is(a,.t,.s),li a{overflow-wrap:anywhere;min-width:0;max-width:100%}
  .stack thead{display:none}.stack tr{display:grid;padding-block:6px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:8.5em}
  .stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;color:var(--mut)}.stack td:empty{display:none}
  .stack td.b{padding-inline-start:0}.stack td.b::before{display:none}
