@@ -1518,14 +1518,21 @@ if('scrollRestoration' in history)history.scrollRestoration='manual';
 window.addEventListener('hashchange',()=>{lastMsg='';leave();const i=history.state&&history.state.i;
   if(Number.isInteger(i)){POS=i;TRAIL[POS]=TRAIL[POS]||{};TRAIL[POS].h=here();return go(!!TRAIL[POS].ui);}
   POS++;TRAIL.length=POS;history.replaceState({i:POS},'');TRAIL[POS]={h:here()};go(false);});
+// Signed out: keep the page that was asked for in this tab, so the sign-in page can come straight back to it (Council fix 7).
+// Only a plain page or record address, never search words; it stays out of the web address, and lasts 30 minutes.
+const NEXTK='fff-admin-next';
+function dropPage(){try{sessionStorage.removeItem(NEXTK);}catch{}}
+function keepPage(){dropPage();const h=here();if(!REAL||h==='home'||h==='search'||!/^[a-z]+(\/[\w-]{1,60}){0,2}$/i.test(h))return false;
+  try{sessionStorage.setItem(NEXTK,JSON.stringify({h,t:Date.now()}));return true;}catch{return false;}}
 async function gate(){
   if(/^#search\//.test(location.hash))history.replaceState(history.state,'','#search'); // words never wait in the address, even before sign-in (Security S1)
   const msg=t=>{$('gateMsg').innerHTML=t;};
   if(!sb)return msg('Couldn’t load the sign-in service. Check your connection and reload.');
   const {data:{session}}=await sb.auth.getSession();
-  if(!session)return msg(`Please <a href="${CFG.home}">sign in on ${CFG.homeName}</a> first.`);
+  if(!session)return msg(`Please <a href="${CFG.home}">sign in on ${CFG.homeName}</a> first.${keepPage()?' You’ll come back to the page you opened.':''}`);
   const {data,error}=await sb.from('desk_office').select('id, name, platform, channel, note, active').eq('active',true).order('name');
-  if(error||!data||!data.length)return msg(`This page is only for the founder, signed in with 2-step. <a href="${CFG.home}">Back to ${CFG.homeName}</a>.`);
+  if(error||!data||!data.length){keepPage();return msg(`This page is only for the founder, signed in with 2-step. <a href="${CFG.home}">Back to ${CFG.homeName}</a>.`);}
+  dropPage();
   OFFICES=data;ME=session.user&&session.user.id;$('gate').remove();$('top').hidden=false;$('shellBox').hidden=false;
   POS=history.state&&Number.isInteger(history.state.i)?history.state.i:0;history.replaceState({i:POS},'');TRAIL[POS]={h:here()};
   if(BIG)setBig(true);setTop();go(false);loadDesk();loadBtns();loadFaq();
@@ -1534,7 +1541,7 @@ async function gate(){
 gate();
 
 // ---------- interactions ----------
-function signOut(){SQ='';$('q').value='';TRAIL.length=0;$('main').innerHTML='';sb.auth.signOut().finally(()=>{try{sessionStorage.setItem('fff-signed-out','1');}catch{}location.href=CFG.home;});}
+function signOut(){dropPage();SQ='';$('q').value='';TRAIL.length=0;$('main').innerHTML='';sb.auth.signOut().finally(()=>{try{sessionStorage.setItem('fff-signed-out','1');}catch{}location.href=CFG.home;});}
 document.addEventListener('click',e=>{
   const b=e.target.closest('button,a');if(!b)return;
   if(b.id==='deskRefresh'){DESK=null;render();return loadDesk();}
