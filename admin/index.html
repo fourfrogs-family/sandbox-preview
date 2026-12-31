@@ -142,6 +142,7 @@ section.dragging{opacity:.45}
 .tag{font-size:15px;font-weight:400;color:var(--mut);white-space:nowrap}.tag.live{color:var(--ink)}
 .now{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;margin:0 0 12px}.now dt{color:var(--mut)}.now dd{margin:0}
 ul.res{list-style:none;padding:0;margin:0}ul.res li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;border-bottom:1px solid var(--line)}ul.res li:last-child{border-bottom:0}
+@container (min-width:561px){.wk{table-layout:fixed}.wk th:nth-child(1){width:30%}.wk th:nth-child(2){width:22%}.wk th:nth-child(3){width:24%}.wk th:nth-child(4){width:14%}}
 @container (max-width:560px){
  td .s,td .s.hi{white-space:normal}.stack td,.stack td :is(a,.t,.s),td:not(:first-child),td:not(:first-child) :is(a,.t,.s),li a{overflow-wrap:anywhere;min-width:0;max-width:100%}
  .stack thead{display:none}.stack tr{display:grid;padding-block:6px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:8.5em}
@@ -239,7 +240,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const chip = (w, k) => `<span class="s ${k||''}">${esc(w)}</span>`;
 const tbl = (head, rows, cls='stack') => `<div class="scroll"><table class="${cls}"><thead><tr>${head.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${esc(head[i])}"${/^<(button|a )/.test(String(c))&&!head[i]?' class="b"':''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 const kv = rows => tbl(['',''], rows, 'kv');
-const box = (title, inner, cls='', extra='') => `<section class="box ${cls||(/<table class="stack"/.test(inner)?'w':'')}" aria-label="${esc(title.replace(/<[^>]+>/g,''))}"><h2>${title}<span class="sp"></span>${extra}</h2>${inner}</section>`;
+const box = (title, inner, cls='', extra='') => `<section class="box ${cls||(/<table class="stack/.test(inner)?'w':'')}" aria-label="${esc(title.replace(/<[^>]+>/g,''))}"><h2>${title}<span class="sp"></span>${extra}</h2>${inner}</section>`;
 let lastMsg='';
 function say(t){lastMsg=t;const m=$('msg');if(!m)return;m.textContent='';setTimeout(()=>m.textContent=t,30)}
 function dialog(t, html, foot=''){$('dlgT').textContent=t;$('dlgB').innerHTML=html;$('dlgF').innerHTML=foot+'<button type="button" id="dlgX" class="q">Cancel</button>';if(!foot)$('dlgX').textContent='Close';$('dlgX').onclick=()=>$('dlg').close();$('dlgB').onclick=null;$('dlg').showModal();}
@@ -248,7 +249,7 @@ function dialog(t, html, foot=''){$('dlgT').textContent=t;$('dlgB').innerHTML=ht
 const DECISIONS='https://claude.ai/artifact/FfgiSf7xRH1UKDTEM9WiCS';
 const OUT='<span class="sr"> (opens separately, in a new tab)</span> <span aria-hidden="true">↗</span>';
 const NAV=[
- ['My desk',[['home','Home'],['decisions','Decisions'],['ask','Ask an office']]],
+ ['My desk',[['home','Home'],['decisions','Decisions'],['work','Work'],['ask','Ask an office']]],
  ['People and families',[['requests','Requests'],['cases','Cases'],['accounts','Accounts'],['archives','Families']]],
  ['Company',[['money','Money'],['content','Website'],['tools','Tools'],['display','Display']]]];
 const LABEL=k=>k==='search'?'search results':(NAV.flatMap(g=>g[1]).find(i=>i[0]===k)||[0,'Home'])[1];
@@ -259,6 +260,7 @@ function badge(k){const q=QUEUE[k]&&QUEUE[k]();if(!q||q.loading)return '';
   if(q.err)return `<span class="n unk"><span aria-hidden="true">? </span>Unchecked</span>`;
   const n=lateIn(k);return n?`<a class="n" href="#${k}/late" aria-label="${n} late in ${LABEL(k)}"><span aria-hidden="true">◆ </span>${n} late</a>`:'';}
 function rail(cur){
+  if(!WORK)loadWork();
   if(!REQ)loadReqs();if(!CASEL.Open)loadCaseL('Open');if(!MONL.Owed)loadMonL('Owed');
   const af=document.activeElement,k=af&&$('rail').contains(af)?focKey(af):null;
   $('rail').innerHTML=`<div class="util"><button type="button" class="q" data-big="1" aria-pressed="${BIG}">Bigger text</button><button type="button" class="q" data-out="1">Sign out</button></div>`+
@@ -280,9 +282,9 @@ function refocus(sel){const t=(sel&&$('main').querySelector(sel))||$('main').que
 // Kept in memory only, one entry per step: the address, filters, scroll, focus and anything typed but not saved.
 const TRAIL=[];let POS=0,WANT=null,LASTA=null,OPENID=null;
 const here=()=>location.hash.slice(1)||'home';
-const isRec=h=>/^(accounts|requests|cases|money)\/[0-9a-f-]{36}/.test(h)||/^archives\/[A-Za-z]{2,6}$/.test(h);
+const isRec=h=>/^work\/[a-z0-9-]{2,60}$/.test(h)||/^(accounts|requests|cases|money)\/[0-9a-f-]{36}/.test(h)||/^archives\/[A-Za-z]{2,6}$/.test(h);
 const TASKN={money:'payment',requests:'request',cases:'case'};
-function labelOf(h){const [v,id]=h.split('/');if(!isRec(h))return LABEL(v);if(TASKN[v])return TASKN[v];
+function labelOf(h){const [v,id]=h.split('/');if(!isRec(h))return LABEL(v);if(v==='work')return 'work';if(TASKN[v])return TASKN[v];
   if(v==='accounts'){const d=ACCD[id];return d&&(d.display_name||d.email)||'account';}
   const d=ARCD[id.toUpperCase()];return d&&d.name||famName(id.toUpperCase());}
 // The task this trip started from: the first payment, request or case opened since the last list.
@@ -360,7 +362,7 @@ const CARDS={
    if(b){const k=[b.join_requests&&p(b.join_requests,'request to join','requests to join'),b.uploads_unopened&&p(b.uploads_unopened,'submission not opened','submissions not opened')+(b.uploads_unopened_7d?` (${b.uploads_unopened_7d} over a week)`:''),b.items_to_review&&p(b.items_to_review,'item to review','items to review')].filter(Boolean);if(k.length)L.push(['Waiting for keepers',k.join(' · '),'archives']);}
    if(c){const k=[c.unconfirmed_2d&&p(c.unconfirmed_2d,'person hasn’t confirmed their email','people haven’t confirmed their email'),c.keeper_no_two_step&&p(c.keeper_no_two_step,'keeper without 2-step','keepers without 2-step')].filter(Boolean);if(k.length)L.push(['Waiting for account holders',k.join(' · '),'accounts']);}
    return L.length?`<ul class="ob pl">${L.map(x=>`<li><a class="tap" href="#${x[2]}">${x[0]}</a> <span>${esc(x[1])}</span></li>`).join('')}</ul>`:`<p style="margin:0">${SOURCES.every(s=>{const q=s[2]();return q&&!q.err&&!q.loading;})?'No replies or keeper reviews waiting in the checked lists.':'Nothing found in the lists that could be checked.'}</p>`;}],
- work:['Work',()=>`<p style="margin:0">Work isn’t connected. <a class="tap" href="${DECISIONS}" target="_blank" rel="noopener">Check decisions separately${OUT}</a></p>`],
+ work:['Work',()=>workOn()?workCard():workBad()?'<p style="margin:0"><span class="s unk">Work couldn’t be checked.</span> <a class="tap" href="#work">Open Work</a></p>':`<p style="margin:0">Work isn’t connected. <a class="tap" href="${DECISIONS}" target="_blank" rel="noopener">Check decisions separately${OUT}</a></p>`],
  short:['Shortcuts',()=>`<div class="row"><a class="tap" href="#accounts">Find an account</a><a class="tap" href="#accounts/receipt">Find an upload</a><a class="tap" href="#ask">Ask an office</a></div>`],
  checked:['Last checked',()=>`<ul class="ob pl">${SOURCES.map(s=>`<li><span>${esc(s[1])}</span> <span class="mut">${CHK[s[0]]?esc(fwhen(CHK[s[0]])):'not checked yet'}</span></li>`).join('')}<li><a class="tap" href="https://dashboard.stripe.com/" target="_blank" rel="noopener">Check the payment provider separately${OUT}</a></li></ul>`]};
 // Halley, 12 Dec 2026: sections can be moved and hidden. Needs you and Couldn't check always stay first.
@@ -1437,14 +1439,47 @@ function billingTab(id){const b=BIL[id];let inner;
   return box('Payments',`<p class="mut" style="margin:0 0 6px">Payments linked to this account in Money. Paying never changes who can see or edit a family.</p>`+inner,'w');}
 
 // ---------- Tools: outside sources, and what isn't connected ----------
+// ---------- Work: what an office is doing (0059, Council fix 5) ----------
+// The office replaces its whole list when it checks it, so its date matters: an old list says so. Nothing here can be changed from the page.
+// Halley's yes, carried out and checked live are three facts from the office. None is guessed from another.
+let WORK=null;const WORKOLD=2*864e5;
+const workOn=()=>!!(WORK&&WORK.list&&WORK.offices.some(o=>o.checked_at));
+const workBad=()=>!!(WORK&&WORK.err&&!notOn(WORK.err));   // connected, but couldn't be read just now
+async function loadWork(){WORK={loading:true};const {data,error}=await sb.rpc('admin_office_work');
+  WORK=error||!Array.isArray(data)?{err:error&&error.message||'error'}:{offices:data,list:data.flatMap(o=>o.rows.map(r=>({...r,prs:r.prs||[],officeName:o.name}))),at:Date.now()};redraw('work','home','search','tools');}
+const workGrp=w=>w.state==='held'?'held':w.decision==='waiting'?'you':w.decision==='no'||w.carried_out_at&&w.checked_live_at?'done':w.decision==='yes'||w.carried_out_at?'after':'doing';
+const WGRP=[['you','Waiting for Halley'],['doing','Being worked on'],['held','On hold'],['after','Approved or published, not finished'],['done','Finished']];
+const workChip=w=>({you:chip('Waiting for Halley','att'),held:chip('On hold','unk'),done:w.decision==='no'?chip('Halley said no',''):chip('Checked live','ok'),
+  after:w.carried_out_at?chip('Published, not checked live','att'):chip('Approved, not published','att'),doing:w.state==='fixing'?chip('Needs a fix','att'):w.state==='passed'?chip('Passed',''):chip('Being checked','')})[workGrp(w)];
+const workAge=o=>!o.checked_at?chip('No list sent yet','unk'):`<span class="mut">Updated by the office ${esc(fwhen(o.checked_at))}</span>${Date.now()-new Date(o.checked_at)>WORKOLD?' '+chip('May be out of date','att'):''}`;
+const prLink=x=>{const [r,n]=x.split('#');return `<a class="tap" href="https://github.com/fourfrogs-family/${encodeURIComponent(r)}/pull/${encodeURIComponent(n)}" target="_blank" rel="noopener">${esc(x)}${OUT}</a>`;};
+const workDue=w=>w.due_on?esc(new Date(w.due_on+'T12:00:00').toLocaleDateString([],{month:'short',day:'numeric'})):'<span class="mut">No date</span>';
+function workCard(){const n=k=>WORK.list.filter(w=>workGrp(w)===k).length,l=[['you','waiting for Halley'],['doing','being worked on'],['held','on hold'],['after','approved or published, not finished']].filter(x=>n(x[0]));
+  return `<p style="margin:0"><a class="tap" href="#work">${l.length?l.map(x=>`${n(x[0])} ${x[1]}`).join(' · '):'Nothing unfinished'}</a></p>`+WORK.offices.map(o=>`<p style="margin:4px 0 0">${esc(o.name)}: ${workAge(o)}</p>`).join('');}
+function workV(){const id=here().split('/')[1],refresh='<button type="button" class="q" id="workRefresh">Refresh</button>';
+  if(!WORK||WORK.loading)return head('Work',refresh)+'<p class="mut">Loading…</p>';
+  if(WORK.err)return head('Work',refresh)+box(notOn(WORK.err)?'Not connected yet':'Couldn’t load',`<p style="margin:0">${notOn(WORK.err)?'No office’s work is connected to this database yet.':'Couldn’t load the list. This needs your 2-step sign-in. Try Refresh.'}</p>`,'w');
+  if(id)return workOne(WORK.list.find(w=>w.ref===id),refresh);
+  return head('Work',refresh)+WORK.offices.map(o=>{const L=WORK.list.filter(w=>w.officeName===o.name);
+    return `<div class="row" style="margin:0 0 8px"><b>${esc(o.name)}</b> ${workAge(o)}</div>`+(o.checked_at?`<div class="grid">${WGRP.map(([k,t])=>{const r=L.filter(w=>workGrp(w)===k);if(!r.length)return '';
+      return box(`${t} <span class="mut">${r.length}</span>`,tbl(['Work','Where it stands','Next step','Who has it','Date'],r.map(w=>[`<a href="#work/${esc(w.ref)}">${esc(w.title)}</a>`,workChip(w),k==='held'?esc(w.hold):esc(w.next_step||'Nothing'),esc(w.owner),workDue(w)]),'stack wk'));}).join('')||box('Nothing here','<p style="margin:0">The office sent an empty list.</p>','w')}</div>`:'');}).join('')+
+    `<p class="mut" style="margin:12px 0 0">Offices keep these lists. To answer something waiting for Halley, use <a class="tap" href="#decisions">Decisions</a> or the card in the project chat.</p>`;}
+function workOne(w,refresh){const back=backLink('work','All work');
+  if(!w)return back+head('Work',refresh)+box('Not on the list',`<p style="margin:0">The office took this off its list, or the link is old. <a class="tap" href="#work">See all work</a></p>`,'w');
+  const o=WORK.offices.find(x=>x.name===w.officeName),t=(x,no)=>x?esc(fwhen(x)):`<span class="mut">${no}</span>`;
+  return back+head(w.title,refresh)+`<div class="grid">`+box('Where it stands',kv([['Status',workChip(w)],...(w.hold?[['On hold because',esc(w.hold)]]:[]),['Next step',esc(w.next_step||'Nothing')],['Who has it',esc(w.owner)],['Date',workDue(w)],
+    ['Halley’s decision',{not_asked:'Not asked yet',waiting:'Waiting for Halley',yes:'Yes · '+t(w.decided_at),no:'No · '+t(w.decided_at),not_needed:'Not needed'}[w.decision]],
+    ['Carried out',t(w.carried_out_at,'Not yet')],['Checked live',t(w.checked_live_at,'Not yet')]]),'w')+
+   box('Last proof',kv([['Result',esc(w.proof)],['When',t(w.proof_at)],...(w.report?[['Report',`${esc(w.report)}<br><span class="mut">In the project’s files</span>`]]:[]),...(w.prs.length?[['Changes',w.prs.map(prLink).join('<br>')]]:[])]),'w')+`</div>`+
+   `<p style="margin:12px 0 0">${esc(w.officeName)}: ${workAge(o)}</p>`;}
 // Practice pages were taken out of the daily workspace on 31 Dec 2026 (Council fix 1). The last version that had them is kept,
 // with its checks, in platform/tests/admin/practice/. Old links land here (or on the real page) with a plain line.
-const MOVED={people:['accounts','People & cases showed made-up people. These are the real accounts.'],deliverables:['tools','Deliverables showed made-up work, so it was taken out. It comes back as Work once an office’s real work is connected.'],held:['tools','Held up showed made-up examples, so it was taken out.'],updates:['tools','Updates showed made-up examples, so it was taken out. Ask an office for news.'],waitlist:['tools','The Waitlist page showed made-up people, so it was taken out. The real list is a Google Sheet.'],health:['tools','Company health showed made-up numbers, so it was taken out.'],platform:['tools','Platform is now Tools. Its made-up checks and switches were taken out.'],staff:['tools','Insight showed made-up numbers, so it was taken out.'],audit:['tools','The Audit log showed made-up entries, so it was taken out. Each account, request, case and payment still shows its own history.'],team:['tools','Team & access was a practice page, so it was taken out until it can save real changes.'],item:['home','That was a practice example, so it was taken out.'],research:['tools',''],orgs:['tools',''],account:['display','']};
+const MOVED={people:['accounts','People & cases showed made-up people. These are the real accounts.'],deliverables:['work','Deliverables showed made-up work, so it was taken out. Work shows an office’s real list.'],held:['tools','Held up showed made-up examples, so it was taken out.'],updates:['tools','Updates showed made-up examples, so it was taken out. Ask an office for news.'],waitlist:['tools','The Waitlist page showed made-up people, so it was taken out. The real list is a Google Sheet.'],health:['tools','Company health showed made-up numbers, so it was taken out.'],platform:['tools','Platform is now Tools. Its made-up checks and switches were taken out.'],staff:['tools','Insight showed made-up numbers, so it was taken out.'],audit:['tools','The Audit log showed made-up entries, so it was taken out. Each account, request, case and payment still shows its own history.'],team:['tools','Team & access was a practice page, so it was taken out until it can save real changes.'],item:['home','That was a practice example, so it was taken out.'],research:['tools',''],orgs:['tools',''],account:['display','']};
 function tools(){return head('Tools')+`<div class="grid">`+
   box('Outside tools',`<p class="mut" style="margin:0 0 6px">These open separately. A link here says nothing about whether the tool is working.</p><ul class="links">${VENDORS.map(([n,u])=>`<li><a class="tap" href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}${OUT}</a></li>`).join('')}</ul>`,'w')+
   box('Service checks',`<p class="mut" style="margin:0 0 6px">Nothing here reads these yet, so this page can’t say they are fine. Check each one at its source.</p>`+tbl(['What','Checked here','Where to look'],[['Website up or down','https://dashboard.uptimerobot.com/monitors','UptimeRobot'],['Security warnings','https://supabase.com/dashboard/project/'+(REAL?'nxxbizvubhudwqahkgbg':'dnjxgiwamvvvcgoxjvxo')+'/advisors/security','Supabase'],['Site versions','https://github.com/fourfrogs-family','GitHub'],['Waitlist email runs','https://script.google.com/home/executions','Apps Script']].map(r=>[r[0],chip('Not connected','unk'),`<a class="tap" href="${r[1]}" target="_blank" rel="noopener">${r[2]}${OUT}</a>`]).concat([['Backups and recovery tests',chip('Not connected','unk'),'<span class="mut">No link yet</span>']])))+
   box('Waitlist',`<p style="margin:0">The waitlist is a Google Sheet and isn’t connected here. Open it from <a class="tap" href="https://drive.google.com/" target="_blank" rel="noopener">Drive${OUT}</a></p>`)+
-  box('Not here yet',`<ul class="lst"><li><b>Work</b><br><span class="mut">Needs one office’s real work to be connected first.</span></li><li><b>Change history</b><br><span class="mut">Accounts, requests, cases and payments each show their own history for now.</span></li><li><b>Team &amp; access</b><br><span class="mut">Comes back when it can save real changes.</span></li></ul>`)+`</div>`;}
+  box('Not here yet',`<ul class="lst">${workOn()||workBad()?'':'<li><b>Work</b><br><span class="mut">Needs one office’s real work to be connected first.</span></li>'}<li><b>Change history</b><br><span class="mut">Accounts, requests, cases and payments each show their own history for now.</span></li><li><b>Team &amp; access</b><br><span class="mut">Comes back when it can save real changes.</span></li></ul>`)+`</div>`;}
 
 // ---------- Display (kept on this device) ----------
 let BIG=false;
@@ -1466,8 +1501,8 @@ let SQ='',SCOPE='work',SRAN=false,SMORE=new Set();const RCR={};
 const RCPT_RE=/^ADD-[A-Z0-9-]{2,16}$/i;
 const mask=e=>e?String(e).replace(/^(.)[^@]*(@.*)$/,'$1•••$2'):'';
 const S_SRC={accounts:['Accounts',()=>ACC,f=>loadAccounts(f)],archives:['Families',()=>ARC,()=>loadArcs()],requests:['Requests',()=>REQ,()=>loadReqs()],cases:['Cases',()=>CASEL.All,()=>loadCaseL('All')],money:['Payments',()=>MONL.All,()=>loadMonL('All')],
-  ask:['Ask an office',()=>DESK,()=>{DESK=null;loadDesk();}],help:['Help answers and About',()=>FAQ==null?null:FAQ==='err'?{err:'x'}:{list:FAQ},()=>{FAQ=null;loadFaq();}],buttons:['Site buttons',()=>LIVEBTNS==null?null:LIVEBTNS==='err'?{err:'x'}:{list:LIVEBTNS},()=>{LIVEBTNS=null;loadBtns();}]};
-const SCOPES={work:['accounts','archives','requests','cases','money','ask'],help:['help','buttons']};
+  work:['Work',()=>WORK,()=>loadWork()],ask:['Ask an office',()=>DESK,()=>{DESK=null;loadDesk();}],help:['Help answers and About',()=>FAQ==null?null:FAQ==='err'?{err:'x'}:{list:FAQ},()=>{FAQ=null;loadFaq();}],buttons:['Site buttons',()=>LIVEBTNS==null?null:LIVEBTNS==='err'?{err:'x'}:{list:LIVEBTNS},()=>{LIVEBTNS=null;loadBtns();}]};
+const SCOPES={get work(){return ['accounts','archives','requests','cases','money','ask',...(workOn()||workBad()?['work']:[])];},help:['help','buttons']};
 async function findRcpt(code){const k=code.toUpperCase();RCR[k]={loading:true};const {data,error}=await sb.rpc('admin_receipt_lookup',{p_code:k});
   RCR[k]=!error&&data?{hit:data}:error&&/not found/i.test(error.message||'')?{miss:true}:{err:error&&error.message||'x'};redraw('search');}
 function runSearch(q,scope){SQ=q;SCOPE=scope;SRAN=true;SMORE=new Set();const old=Date.now()-12e4;
@@ -1489,6 +1524,7 @@ function searchV(){
     group('Cases',L('cases').filter(c=>!c.redacted&&(people.has(c.about)||people.has(c.reporter)||has(caseTitle(c),c.archive_name,c.about_name,c.reporter_name,c.id)||(c.archive||'').toLowerCase()===q)).map(c=>row('cases/'+c.id,esc(caseTitle(c)),c.archive&&esc(c.archive_name||famName(c.archive)),chip(...(CASEST[c.status]||[c.status,'unk'])),c.status!=='resolved'&&due(c),c.status!=='resolved'&&own(c))));
     group('Payments',L('money').filter(o=>people.has(o.payer)||has(OFFERN[o.offer],o.processor_ref)||o.archive&&has(famName(o.archive))||(o.archive||'').toLowerCase()===q).map(o=>row('money/'+o.id,`${esc(OFFERN[o.offer]||o.offer)} · ${esc(usd(o.amount_cents,o.currency))}`,`Paid ${esc(adate(o.paid_at))}`,chip(...(MSTAT[o.status]||[o.status,'unk'])),o.next&&esc(NEXTN[o.next]||o.next))));
     group('Ask an office',L('ask').filter(m=>has(m.body,m.ref,...DESK.reps.filter(r=>r.message_id===m.id).map(r=>r.body))).map(m=>row('ask/q-'+m.id,esc(m.body.length>110?m.body.slice(0,110)+'…':m.body),esc(adate(m.created_at)))));
+    group('Work',L('work').filter(w=>has(w.title,w.owner,w.next_step,w.hold,...w.prs)).map(w=>row('work/'+w.ref,esc(w.title),esc(w.officeName),workChip(w))));
   }else{
     group('Help and website',[...(Array.isArray(FAQ)?faqRows():[]).filter(r=>has(r.q,r.a,r.topic)).map(r=>row('content/faq-'+r.id,esc(r.q),esc(r.topic),chip(...r.st))),...L('buttons').filter(b=>has(b.t,b.page,b.where,b.u)).map(b=>row('content/btn-'+b.k,`Button: ${esc(b.t)}`,esc(b.page||'not shown on the site'),esc(b.where)))]);
     group('Pages',NAV.flatMap(g=>g[1]).filter(i=>has(i[1],PAGEWORDS[i[0]])).map(i=>row(i[0],esc(i[1]),PAGEWORDS[i[0]])));
@@ -1502,12 +1538,12 @@ function searchV(){
   return head('Search')+`<div id="sres" role="status"><p style="margin:0 0 6px">${n?`<b>${n} match${n===1?'':'es'}</b> for “${esc(SQ.trim())}” in ${SCOPE==='work'?'people and work':'help and pages'}.`:`Looked for “${esc(SQ.trim())}” in ${SCOPE==='work'?'people and work':'help and pages'}.`}${load.length?` <span class="mut">Checking… ${esc(and(load))}</span>`:''}</p>${none}`+
    bad.map(s=>`<p style="margin:0 0 6px"><span class="s unk">${esc(s[1])} couldn’t be checked.</span> <button type="button" class="q" data-sretry="${s[0]}">Try ${esc(s[1])} again</button></p>`).join('')+`</div>`+
    `<div class="grid">${G.map(([g,rows])=>box(`${esc(g)} <span class="mut">${rows.length}</span>`,`<ul class="res">${(SMORE.has(g)?rows:rows.slice(0,8)).join('')}</ul>${rows.length>8&&!SMORE.has(g)?`<button type="button" class="q" data-smore="${esc(g)}">Show all ${rows.length}</button>`:''}`,'w')).join('')}</div>`+
-   `<p class="mut" style="margin:12px 0 0">Searched: ${esc(and(good))||'nothing yet'}.${SCOPE==='work'?`${rc?'':' Uploads are found by the whole receipt code.'} Ask an office covers only the last 50 questions and their replies. Work isn’t connected. Staff notes and what people wrote in a case are never searched.`:''}</p>`;
+   `<p class="mut" style="margin:12px 0 0">Searched: ${esc(and(good))||'nothing yet'}.${SCOPE==='work'?`${rc?'':' Uploads are found by the whole receipt code.'} Ask an office covers only the last 50 questions and their replies. ${workOn()?'Work covers only the offices that keep a list here.':workBad()?'':'Work isn’t connected.'} Staff notes and what people wrote in a case are never searched.`:''}</p>`;
 }
-const PAGEWORDS={home:'What needs you',decisions:'Opens separately',ask:'Questions to offices',requests:'What people formally asked for',cases:'Problems and follow-up',accounts:'People, sign-in and roles',archives:'Family archives and keepers',money:'Payments and paid time',content:'Help answers, About and site buttons',tools:'Outside tools, waitlist and service checks',display:'Text size, spacing and appearance'};
+const PAGEWORDS={home:'What needs you',decisions:'Opens separately',work:'What an office is doing, and what waits for Halley',ask:'Questions to offices',requests:'What people formally asked for',cases:'Problems and follow-up',accounts:'People, sign-in and roles',archives:'Family archives and keepers',money:'Payments and paid time',content:'Help answers, About and site buttons',tools:'Outside tools, waitlist and service checks',display:'Text size, spacing and appearance'};
 
-const VIEWS={search:searchV,home,decisions,ask,requests,cases,accounts,archives,money,content,tools,display};
-const ONE={requests:'Request',cases:'Case',accounts:'Account',archives:'Family',money:'Payment'};
+const VIEWS={search:searchV,home,decisions,work:workV,ask,requests,cases,accounts,archives,money,content,tools,display};
+const ONE={work:'Work',requests:'Request',cases:'Case',accounts:'Account',archives:'Family',money:'Payment'};
 let cur='home';
 // Tables that scroll sideways get a name and keyboard focus. Re-run when Bigger text or the window size changes (06 L-ar-a).
 function labelScroll(){$('main').querySelectorAll('.scroll').forEach(d=>{const over=d.scrollWidth>d.clientWidth+1;
@@ -1583,6 +1619,7 @@ gate();
 function signOut(){dropPage();SQ='';$('q').value='';TRAIL.length=0;$('main').innerHTML='';sb.auth.signOut().finally(()=>{try{sessionStorage.setItem('fff-signed-out','1');}catch{}location.href=CFG.home;});}
 document.addEventListener('click',e=>{
   const b=e.target.closest('button,a');if(!b)return;
+  if(b.id==='workRefresh'){loadWork();return render();}
   if(b.id==='deskRefresh'){DESK=null;render();return loadDesk();}
   if(b.id==='btnRefresh'){LIVEBTNS=null;render();return loadBtns();}
   if(b.id==='faqRefresh'){FAQ=null;FEDITS=null;FAQOPEN=null;faqRedraw();return loadFaq();}
