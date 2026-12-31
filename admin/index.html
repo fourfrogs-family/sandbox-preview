@@ -14,6 +14,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 :root[data-density=roomy]{--in:10px;--gap:40px;--col:44px;--pad:16px 18px}
 *{box-sizing:border-box;min-width:0}
+html{scrollbar-gutter:stable} /* long and short pages keep the top row in the same place (06 F-ad-a) */
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
 a{color:var(--pond)}
 h1,h2,h3{margin:0}
@@ -1518,6 +1519,7 @@ window.addEventListener('hashchange',()=>{lastMsg='';leave();const i=history.sta
   if(Number.isInteger(i)){POS=i;TRAIL[POS]=TRAIL[POS]||{};TRAIL[POS].h=here();return go(!!TRAIL[POS].ui);}
   POS++;TRAIL.length=POS;history.replaceState({i:POS},'');TRAIL[POS]={h:here()};go(false);});
 async function gate(){
+  if(/^#search\//.test(location.hash))history.replaceState(history.state,'','#search'); // words never wait in the address, even before sign-in (Security S1)
   const msg=t=>{$('gateMsg').innerHTML=t;};
   if(!sb)return msg('Couldn’t load the sign-in service. Check your connection and reload.');
   const {data:{session}}=await sb.auth.getSession();
