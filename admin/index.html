@@ -1319,8 +1319,10 @@ const CASEPLAY={keeper_died:['Check it: a death certificate, obituary or funeral
 const CASEST={open:['Open','att'],waiting:['Waiting for a reply','unk'],resolved:['Resolved','ok']};
 const SEVN={urgent:['Urgent','hi'],high:['High','att'],normal:['Normal',''],low:['Low','']};
 const CMETH={certificate:'Death certificate',obituary:'Obituary',funeral_home:'Funeral home',family_member:'A family member we know',video_call:'Video call',photo_id:'Photo ID',known_contact:'A contact we already had',court_order:'Court order',other:'Other (say how)'};
-const CEVN={opened:'Opened',taken:'Assigned',reviewer:'Reviewer set',contacted:'Contact attempt',waiting:'Waiting for a reply',verified:'Checked',note:'Note',confidential:'Marked confidential',not_confidential:'No longer confidential',resolved:'Resolved',reopened:'Reopened'};
-const CASEVIEW={Open:'open',Late:'open',Mine:'mine',Support:'support',Safety:'safety',Privacy:'privacy',Succession:'succession',Resolved:'resolved'};
+const CEVN={opened:'Opened',taken:'Assigned',reviewer:'Reviewer set',contacted:'Contact attempt',waiting:'Waiting for a reply',verified:'Checked',note:'Note',confidential:'Marked confidential',not_confidential:'No longer confidential',resolved:'Resolved',reopened:'Reopened',review:'Reviewed',evidence_hold:'Evidence hold',evidence_release:'Evidence hold ended'};
+// 0068: why staff may keep a case's full text longer (Counsel 1 Jan §6); confidential is not one of them
+const CHOLD={legal_duty:'A legal duty to keep it',legal_hold:'A legal hold',dispute:'A documented dispute'};
+const CASEVIEW={Open:'open',Late:'open',Mine:'mine',Review:'review',Support:'support',Safety:'safety',Privacy:'privacy',Succession:'succession',Resolved:'resolved'};
 const caseErr=e=>notOn(e)?'Cases aren’t switched on for this database yet.':'Couldn’t load. This needs your 2-step sign-in. Try Refresh.';
 const caseRefocus=()=>{if(!CASEFOC)return;const el=document.querySelector(CASEFOC);CASEFOC=null;(el||$('main')).focus({preventScroll:true});};
 async function loadCaseL(v,q){if(!q)CASEL[v]={loading:true};const {data,error}=await sb.rpc('admin_cases_list',{p_view:CASEVIEW[v]||'all'});CASEL[v]=error?{err:error.message||'error'}:{list:v==='Late'?(data||[]).filter(c=>c.overdue):data||[],at:Date.now()};
@@ -1351,15 +1353,16 @@ function cases(){
 }
 const CASEERASED='Text erased with an account.';   // 0052: set when an account's case text is erased
 // 0052: name check = an erased person's display name appears in the text; kept = text still held although an account is erased
-const caseFlags=c=>(c.mention_review?' '+chip('Name check','att'):'')+(c.held_erased?' '+chip('Account erased','unk'):'');
+const caseFlags=c=>(c.mention_review?' '+chip('Name check','att'):'')+(c.held_erased?' '+chip('Account erased','unk'):'')+(c.stalled?' '+chip('No progress in 90 days','hi'):c.review_due?' '+chip('Review due','att'):'')+(c.evidence_hold_until?' '+chip('Evidence hold','unk'):'');
 function caseActs(d){
   const er=d.summary===CASEERASED;
-  if(d.status==='resolved')return er?[['reopen','Reopen…']]:[['reopen','Reopen…'],['note','Add a note…']];
+  const hold=er?[]:d.evidence_hold_until?[['evidence_release','End the evidence hold…']]:[['evidence_hold','Evidence hold…']];
+  if(d.status==='resolved')return er?[['reopen','Reopen…']]:[['reopen','Reopen…'],['note','Add a note…'],...hold];
   const a=[];if(d.owner!==ME)a.push(['take','Assign to me']);
   if(d.confidential)a.push(['reviewer',d.reviewer?'Change reviewer…':'Choose a reviewer…']);
   a.push(['contacted','Record contact attempt…'],['waiting','Waiting for a reply']);
   if(d.kind==='succession'||['impersonation','safety'].includes(d.kind))a.push(['verified',d.verified_at?'Record another check…':'Record what was checked…']);
-  a.push(['resolve','Record resolution…'],d.confidential?['not_confidential','Not confidential…']:['confidential','Mark confidential']);
+  a.push(['review','Record a review…'],['resolve','Record resolution…'],d.confidential?['not_confidential','Not confidential…']:['confidential','Mark confidential'],...hold);
   if(!er)a.push(['note','Add a note…']);
   return a;
 }
@@ -1379,19 +1382,23 @@ function caseV(id){
    box('Case',kv([['Kind',esc(CASEK[d.kind]||d.kind)+(d.event?` · ${esc(CASEEV[d.event]||d.event)}`:'')],['How urgent',chip(...(SEVN[d.severity]||[d.severity,'']))],
      ['What happened',d.summary===CASEERASED?`${chip('Text erased','att')} <span class="mut">The person it’s about or who reported it erased their account. Notes can’t be kept on this case.</span>`:`<span style="white-space:pre-wrap">${esc(d.summary)}</span><br><span class="mut">Staff only.</span>`],['Who',caseWho(d)],
      ...(d.mention_review?[['Name check',`${chip('Check by hand','att')} <span class="mut">Someone who erased their account may be named in this case. If the text is about them, erase it. If not, keep it.</span><div class="row" style="margin-top:6px"><button type="button" class="q" data-cmen="erase" data-id="${esc(id)}">Erase its text…</button><button type="button" class="q" data-cmen="keep" data-id="${esc(id)}">Keep it…</button></div>`]]:[]),
-     ...(d.held_erased?[['Kept',`${chip('Account erased','unk')} <span class="mut">Someone in this case erased their account. The text is kept while the case is open, or for a year after a serious case is resolved, then erased.</span>`]]:[]),
+     ...(d.held_erased?[['Kept',`${chip('Account erased','unk')} <span class="mut">Someone in this case erased their account. Its text is kept while the case is open or under an evidence hold. When it’s resolved the text goes${d.serious?'; only the outcome is kept, for 12 months':''}.</span>`]]:[]),
+     ...(d.outcome||d.outcome_erased?[['Outcome',d.outcome?`<span style="white-space:pre-wrap">${esc(d.outcome)}</span><br><span class="mut">Staff only.</span>`:`${chip('Erased','att')} <span class="mut">Kept 12 months after the case was resolved.</span>`]]:[]),
+     ...(d.evidence_hold_until?[['Evidence hold',`${chip('Held','unk')} ${esc(CHOLD[d.evidence_hold_reason]||d.evidence_hold_reason)} <span class="mut">· until ${esc(adate(d.evidence_hold_until))}. The full text is kept until then.</span>`]]:[]),
+     ...(d.status!=='resolved'?[['Next review',(d.stalled?chip('No progress in 90 days','hi')+' ':d.review_due?chip('Review due','att')+' ':'')+esc(adate(d.next_review_at))+`<br><span class="mut">Open cases are reviewed every 30 days.${d.stalled?' After 90 days with no progress, the person it’s assigned to records the issue, what’s still needed and the next step.':''}</span>`]]:[]),
      ['Status',chip(...(CASEST[d.status]||[d.status,'unk']))],['Due',caseDue(d)],['Last contact attempt',d.last_contact_at?esc(fwhen(d.last_contact_at)):'<span class="mut">Not yet</span>'],
      ['Checked',d.verified_at?`${chip('Checked','ok')} ${esc(CMETH[d.verify_method]||d.verify_method)} <span class="mut">· ${esc(adate(d.verified_at))}</span>`:'<span class="mut">Not checked</span>'],
      ['Confidential',d.confidential?`${chip('Yes','hi')} <span class="mut">Keepers never see it.</span>`:'No'],
      ...(d.confidential?[['Reviewer',d.reviewer?esc(d.reviewer===ME?'You':d.reviewer_name):'<span class="mut">None yet</span>']]:[]),
      ['Assigned to',d.owner?esc(d.owner===ME?'You':d.owner_name):'<span class="mut">Unassigned</span>']])+
-     actRows(caseActs(d),['resolve','confidential','not_confidential'],'Finish or restrict','Record a resolution only when it’s settled. A confidential case needs a reviewer outside it.','cact',id)+confNote,'w')+
+     actRows(caseActs(d),['resolve','confidential','not_confidential','evidence_hold','evidence_release'],'Finish or restrict','Record a resolution only when it’s settled. A confidential case needs a reviewer outside it.','cact',id)+confNote,'w')+
    play+fam+
-   box('History',d.history.length?tbl(['When','Who','What','Note'],d.history.map(h=>[esc(fwhen(h.at)),esc(h.by||''),esc(CEVN[h.kind]||h.kind)+(h.detail&&h.detail.method?` <span class="mut">(${esc(CMETH[h.detail.method]||h.detail.method)})</span>`:''),h.note?`<span style="white-space:pre-wrap">${esc(h.note)}</span>`:'<span class="mut">—</span>'])):'<p class="mut" style="margin:0">Nothing yet.</p>','w')+`</div>`;
+   box('History',d.history.length?tbl(['When','Who','What','Note'],d.history.map(h=>[esc(fwhen(h.at)),esc(h.by||''),esc(CEVN[h.kind]||h.kind)+(h.detail&&h.detail.method?` <span class="mut">(${esc(CMETH[h.detail.method]||h.detail.method)})</span>`:'')+(h.detail&&h.detail.reason?` <span class="mut">(${esc(CHOLD[h.detail.reason]||h.detail.reason)}, until ${esc(ddate(h.detail.until))})</span>`:'')+(h.detail&&h.detail.next_review?` <span class="mut">(next ${esc(ddate(h.detail.next_review))})</span>`:''),h.note?`<span style="white-space:pre-wrap">${esc(h.note)}</span>`:'<span class="mut">—</span>'])):'<p class="mut" style="margin:0">Nothing yet.</p>','w')+`</div>`;
 }
 function caseDlg(id,act){
   const d=CASED[id];if(!d||d.loading||d.err)return;
-  const T={take:'Assign to me',reviewer:'Choose a reviewer',contacted:'Record contact attempt',waiting:'Waiting for a reply',verified:'Record what was checked',note:'Add a note',confidential:'Mark confidential',not_confidential:'Not confidential',resolve:'Record resolution',reopen:'Reopen'};
+  const T={take:'Assign to me',reviewer:'Choose a reviewer',contacted:'Record contact attempt',waiting:'Waiting for a reply',verified:'Record what was checked',note:'Add a note',confidential:'Mark confidential',not_confidential:'Not confidential',resolve:'Record resolution',reopen:'Reopen',review:'Record a review',evidence_hold:'Evidence hold',evidence_release:'End the evidence hold'};
+  const dayS=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);   // the database counts days in UTC
   const note=(l,req)=>d.summary===CASEERASED?`<p class="mut" style="margin:0 0 6px">This case’s text was erased with an account, so notes can’t be kept on it. The step itself is still recorded.</p>`:`<label for="cn">${esc(l)}${req?'':' (optional)'}</label><textarea id="cn" maxlength="2000" aria-describedby="cnH"></textarea><p class="mut" id="cnH" style="margin:2px 0 6px">Refer to people by their account, not by name or email.</p>`;
   const out=d.staff.filter(s=>s.outside);
   const body={take:'<p style="margin:0">You’ll be the person handling this case.</p>',
@@ -1400,17 +1407,26 @@ function caseDlg(id,act){
     verified:`<label for="cm">How did you check?</label><select id="cm" class="full"><option value="">Choose…</option>${Object.entries(CMETH).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select>`+note('What you saw (staff only)',1),
     note:note('Note (staff only)',1),confidential:'<p style="margin:0">Use this when the case may be about the family’s keeper, or someone’s safety. Only a reviewer outside the case can resolve it.</p>',
     not_confidential:note('Why it no longer needs to be confidential (staff only)',1),
-    resolve:note('What was done (staff only, kept as evidence)',1),reopen:note('Why you’re reopening it (staff only)',1)}[act];
+    resolve:(d.serious?`<label for="co">Outcome (staff only)</label><textarea id="co" maxlength="1000" aria-describedby="coH"></textarea><p class="mut" id="coH" style="margin:2px 0 6px">What was decided and why, in a few lines. If someone in the case erases their account, this is all that’s kept, for 12 months.</p>`:'')+note('What was done (staff only)',1),
+    reopen:note('Why you’re reopening it (staff only)',1),
+    review:(d.stalled?(d.owner?`<p style="margin:0 0 6px">${chip('No progress in 90 days','hi')} Record what’s holding it up.</p><label for="ci">The issue</label><textarea id="ci" maxlength="500"></textarea><label for="cnd">What’s still needed</label><textarea id="cnd" maxlength="500"></textarea><label for="cx">The next step</label><textarea id="cx" maxlength="500"></textarea>`:`<p style="margin:0 0 6px">${chip('No progress in 90 days','hi')} This case needs a named person first. Use Assign to me, then record the review.</p>`):'')+
+      `<label for="crd">Next review</label><input id="crd" type="date" class="full" min="${dayS(1)}" max="${dayS(30)}" value="${dayS(30)}" aria-describedby="crdH"><p class="mut" id="crdH" style="margin:2px 0 6px">Within 30 days. If there’s no reason left to keep it open, record a resolution instead.</p>`+note('What you checked (staff only)',!d.stalled),
+    evidence_hold:`<label for="chr">Why the full text must be kept</label><select id="chr" class="full"><option value="">Choose…</option>${Object.entries(CHOLD).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select><label for="chu">Until</label><input id="chu" type="date" class="full" min="${dayS(1)}" max="${dayS(366)}" value="${dayS(90)}" aria-describedby="chuH"><p class="mut" id="chuH" style="margin:2px 0 6px">At most a year; it can be renewed. Confidential alone isn’t a reason: it controls who sees a case, not how long it’s kept.</p>`+note('What the hold is for (staff only)',1),
+    evidence_release:'<p style="margin:0 0 6px">The case’s usual rule applies again at once. If someone in it erased their account and it’s resolved, its text goes now.</p>'+note('Why the hold has ended (staff only)',1)}[act];
   dialog(T[act],body+`<p class="msg" id="cmm" role="alert"></p>`,act==='reviewer'&&!out.length?'':`<button type="button" id="dlgOk">${esc(T[act])}</button>`);
   if(!$('dlgOk'))return;
   $('dlgOk').onclick=async()=>{const v=x=>$(x)?$(x).value.trim():'';const ok=$('dlgOk'),m=$('cmm'),args={};
     if(v('cn'))args.note=v('cn');
     if(act==='reviewer'){if(!v('cr')){m.textContent='Choose a reviewer.';return $('cr').focus();}args.user=v('cr');}
     if(act==='verified'){if(!v('cm')){m.textContent='Choose how you checked.';return $('cm').focus();}args.method=v('cm');}
-    if(['verified','note','not_confidential','resolve','reopen'].includes(act)&&!args.note){if(d.summary===CASEERASED){args.note='(text erased with an account)';}else{m.textContent='Write a note.';return $('cn').focus();}}
+    if(act==='resolve'&&d.serious){if(!v('co')){m.textContent='Write the outcome.';return $('co').focus();}args.outcome=v('co');}
+    if(act==='review'){if(d.stalled){if(!d.owner){m.textContent='Assign the case to yourself first.';return;}for(const [k,x,l] of [['issue','ci','the issue'],['needed','cnd','what’s still needed'],['next_action','cx','the next step']]){if(!v(x)){m.textContent=`Write ${l}.`;return $(x).focus();}args[k]=v(x);}}
+      if(!v('crd')){m.textContent='Choose the next review date.';return $('crd').focus();}args.next_review=v('crd');}
+    if(act==='evidence_hold'){if(!v('chr')){m.textContent='Choose why.';return $('chr').focus();}if(!v('chu')){m.textContent='Choose when the hold ends.';return $('chu').focus();}args.reason=v('chr');args.until=v('chu');}
+    if(['verified','note','not_confidential','resolve','reopen','evidence_hold','evidence_release'].includes(act)&&!args.note||act==='review'&&!d.stalled&&!args.note){if(d.summary===CASEERASED){args.note='(text erased with an account)';}else{m.textContent='Write a note.';return $('cn').focus();}}
     ok.disabled=true;m.textContent='Saving…';
     const {error}=await sb.rpc('admin_case_act',{p_id:id,p_action:act,p_args:args});
-    if(error){ok.disabled=false;const e=error.message||'';m.textContent=/needs a reviewer/.test(e)?'A confidential case needs a reviewer outside it first.':/only the reviewer/.test(e)?'Only the reviewer can do that.':/outside/.test(e)?'That has to be someone outside this case.':/reopen it first/.test(e)?'This case is resolved. Reopen it first.':'Couldn’t save. Check your 2-step sign-in and try again.';return;}
+    if(error){ok.disabled=false;const e=error.message||'';m.textContent=/needs a reviewer/.test(e)?'A confidential case needs a reviewer outside it first.':/only the reviewer/.test(e)?'Only the reviewer can do that.':/outside/.test(e)?'That has to be someone outside this case.':/reopen it first/.test(e)?'This case is resolved. Reopen it first.':/write the outcome|under 1000/.test(e)?'Write the outcome, in under 1000 characters.':/within 30 days/.test(e)?'Choose a next review date within 30 days.':/named owner/.test(e)?'Assign the case to yourself first.':/the issue/.test(e)?'Write the issue, what’s still needed and the next step.':/within a year/.test(e)?'Choose an end date within a year.':/already erased/.test(e)?'This case’s text is already erased, so there’s nothing to hold.':/no hold/.test(e)?'Someone already ended the hold. Refresh.':'Couldn’t save. Check your 2-step sign-in and try again.';return;}
     $('dlg').close();delete CASED[id];CASEL={};lastMsg=`${T[act]}: saved.`;CASEFOC=`[data-cact="${CSS.escape(act)}"]`;render();};
 }
 function caseMenDlg(id,mode){
