@@ -1322,7 +1322,7 @@ const CMETH={certificate:'Death certificate',obituary:'Obituary',funeral_home:'F
 const CEVN={opened:'Opened',taken:'Assigned',reviewer:'Reviewer set',contacted:'Contact attempt',waiting:'Waiting for a reply',verified:'Checked',note:'Note',confidential:'Marked confidential',not_confidential:'No longer confidential',resolved:'Resolved',reopened:'Reopened',review:'Reviewed',evidence_hold:'Evidence hold',evidence_release:'Evidence hold ended'};
 // 0068: why staff may keep a case's full text longer (Counsel 1 Jan §6); confidential is not one of them
 const CHOLD={legal_duty:'A legal duty to keep it',legal_hold:'A legal hold',dispute:'A documented dispute'};
-const CASEVIEW={Open:'open',Late:'open',Mine:'mine',Review:'review',Support:'support',Safety:'safety',Privacy:'privacy',Succession:'succession',Resolved:'resolved'};
+const CASEVIEW={Open:'open',Late:'open',Mine:'mine',Support:'support',Safety:'safety',Privacy:'privacy',Succession:'succession',Resolved:'resolved',Review:'review'};   // 0068: Review added last so the other filters keep their place
 const caseErr=e=>notOn(e)?'Cases aren’t switched on for this database yet.':'Couldn’t load. This needs your 2-step sign-in. Try Refresh.';
 const caseRefocus=()=>{if(!CASEFOC)return;const el=document.querySelector(CASEFOC);CASEFOC=null;(el||$('main')).focus({preventScroll:true});};
 async function loadCaseL(v,q){if(!q)CASEL[v]={loading:true};const {data,error}=await sb.rpc('admin_cases_list',{p_view:CASEVIEW[v]||'all'});CASEL[v]=error?{err:error.message||'error'}:{list:v==='Late'?(data||[]).filter(c=>c.overdue):data||[],at:Date.now()};
@@ -1362,8 +1362,9 @@ function caseActs(d){
   if(d.confidential)a.push(['reviewer',d.reviewer?'Change reviewer…':'Choose a reviewer…']);
   a.push(['contacted','Record contact attempt…'],['waiting','Waiting for a reply']);
   if(d.kind==='succession'||['impersonation','safety'].includes(d.kind))a.push(['verified',d.verified_at?'Record another check…':'Record what was checked…']);
-  a.push(['review','Record a review…'],['resolve','Record resolution…'],d.confidential?['not_confidential','Not confidential…']:['confidential','Mark confidential'],...hold);
+  a.push(['resolve','Record resolution…'],d.confidential?['not_confidential','Not confidential…']:['confidential','Mark confidential'],...hold);
   if(!er)a.push(['note','Add a note…']);
+  a.push(['review','Record a review…']);   // 0068: last, so the existing buttons keep their place
   return a;
 }
 function caseV(id){
